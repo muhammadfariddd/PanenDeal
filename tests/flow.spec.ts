@@ -94,7 +94,17 @@ for (const width of [1366, 390]) {
     await page.getByRole("dialog").getByRole("checkbox").check();
     await btn(page, "Konfirmasi & kunci").click();
     await expect(page.getByText("Sepakat dengan Pak Hendra")).toBeVisible();
+    const pricePath = api + "?view=price&batch=cabai";
+    const locked = (await (await page.request.get(pricePath)).json()).market;
+    expect(locked.price).toBeGreaterThan(0);
     await page.reload();
+    await expect(page.locator(".priceReference")).toContainText("Saat sepakat");
+    await expect(page.locator(".priceReference")).not.toContainText(
+      "Cek ulang",
+    );
+    expect((await (await page.request.get(pricePath)).json()).market).toEqual(
+      locked,
+    );
     await expect(page.getByText("Rp32.610.000", { exact: true })).toBeVisible();
     await capture("final");
     const [dl] = await Promise.all([

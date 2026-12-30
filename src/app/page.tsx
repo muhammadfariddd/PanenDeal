@@ -70,7 +70,7 @@ const faq = [
   ],
   [
     "Apakah harga di sini berasal dari Bapanas?",
-    "Pande menampilkan periode dan sumber harga produsen. Jika data daerah belum tersedia, kamu akan melihat arsip nasional Bapanas Agustus 2026. Peringkat dihitung dari tawaranmu sendiri.",
+    "Pande memeriksa harga produsen sesuai komoditas dan provinsi. Jika harga harian belum tersedia, Pande menampilkan arsip provinsi atau nasional beserta tanggalnya. Peringkat dihitung dari tawaranmu sendiri.",
   ],
   [
     "Apakah Pande bisa mengirim pesan tanpa izin?",

@@ -135,12 +135,15 @@ export function plan(env) {
       );
     }
   } else standby("Origin bawaan http://127.0.0.1:3140.");
-  if (has("BAPANAS_FEED_URL"))
+  const feed =
+    env.BAPANAS_FEED_URL?.trim() || (env.VERCEL === "1" ? "panel" : "archive");
+  if (feed === "panel")
+    set("Panel Harga Bapanas tingkat produsen, dengan arsip cadangan.");
+  else if (feed === "archive")
+    standby("Arsip provinsi dan nasional tanpa permintaan harga langsung.");
+  else if (feed.startsWith("https://"))
     set("Aplikasi dapat meminta harga dari penyedia eksternal.");
-  else
-    standby(
-      "Harga memakai arsip nasional. Tidak ada permintaan harga langsung.",
-    );
+  else warn("BAPANAS_FEED_URL harus berupa panel, archive atau URL HTTPS.");
   if (has("PANENDEAL_WEBHOOK_URL") !== has("WEBHOOK_SIGNING_SECRET"))
     warn("Konfigurasi webhook eksternal belum lengkap.");
   else if (has("PANENDEAL_WEBHOOK_URL"))

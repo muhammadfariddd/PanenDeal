@@ -13,14 +13,14 @@
 | §6.3.D–E • Pande | Formulir atau pesan, konfirmasi isian yang belum jelas, analisis melalui AI SDK, enam alat, riwayat, simulasi, draf dan jejak proses. Pengiriman serta penguncian hanya dapat dijalankan petani. | Kedua skenario analisis telah lulus dengan Gemini 3.5 Flash-Lite. Uji ekstraksi pesan melalui Gemini secara terpisah. Pembacaan lokal mengenali pola terbatas, jadi angka tetap perlu diperiksa. Langkah agen belum ditampilkan secara langsung ketika sedang berjalan. |
 | §6.3.F–G • Persetujuan | Draf tersimpan, persetujuan pengiriman, POST ke penerima uji, draf WhatsApp, dua jenis PDF, penguncian permanen dan pencegahan transaksi ganda. | Webhook eksternal dibatasi ke tujuan HTTPS yang diatur pengelola. Tujuan bebas per akun, validasi DNS terhadap alamat privat dan event opsional `deal.confirmed` belum ada. Bucket privat Supabase berhasil menyimpan kedua PDF dan aplikasi menolak akses silang. |
 | §6.3.H • Riwayat | Sepuluh transaksi per halaman dengan filter komoditas dan hasil negosiasi. Tersedia tautan nota, riwayat aktivitas, dan inspektor pengiriman. | Ringkasan audit dibuka melalui halaman panen. Batas 50 berlaku untuk tanda terima sandbox dan tampilan inspektor. Jurnal panen disimpan terpisah dalam dokumen akun. |
-| §7 • Harga dan validasi | Bobot dua desimal, rupiah bulat, biaya penjualan, target penyama, ambang pasar bersyarat dan pembulatan usulan. | Umpan provinsi harus disediakan dalam format yang didokumentasikan di README. Arsip nasional tidak menentukan kewajaran harga lokal. |
+| §7 • Harga dan validasi | Bobot dua desimal, rupiah bulat, biaya penjualan, target penyama, ambang pasar bersyarat dan pembulatan usulan. | Panel Harga Bapanas memakai cache per provinsi. Selisih terhadap harga awal tampil jika tersedia. Mutu dan biaya per petani tidak tercantum di Panel sehingga data ini tidak menentukan kewajaran harga bersih. |
 | §8–10 • Basis data dan infrastruktur | SQLite lokal dan PostgreSQL, tabel kesepakatan dengan kunci gabungan, pemeriksaan pemilik, revisi atomik, RLS PostgreSQL, metadata dan pemeriksaan layanan. | Penyimpanan profil, tawaran, persetujuan dan jejak agen masih berbasis JSON per akun. Vercel sudah aktif. Belum ada normalisasi penuh Drizzle, kebijakan per tabel berbasis `auth.uid()` atau CSP ketat. Sebagian aksi menggunakan satu rute `/api/panen`. |
 
 ## Hal yang paling penting sebelum lomba
 
 1. **Tampilkan jejak kedua analisis.** Pada uji sintetis, perbandingan berhenti tanpa draf. Tawar balik menghasilkan draf yang menunggu persetujuan. Gunakan port 3140 untuk memperlihatkan mode lokal tanpa kuota.
 2. **Validasi pendaftaran email.** Pastikan email konfirmasi Supabase tiba di kotak masuk tim dan tautannya mengarah ke aplikasi. Login ulang dan pemisahan akses PDF sudah diuji dengan dua akun terkonfirmasi.
-3. **Verifikasi data pasar.** Cocokkan satu respons provinsi dengan sumber berizin, tanggal, tingkat produsen, satuan, komoditas, mutu, dan dasar biayanya. [Arsip Bapanas Agustus 2026, halaman 21](https://data.badanpangan.go.id/nfs_storage/public/publication/documents/1796616639.pdf#page=21) tetap diberi label historis. Jangan menyebutnya harga hari ini.
+3. **Verifikasi data pasar.** Periksa sumber yang tampil di Vercel dan tanggal terakhir sebelum demonstrasi. Uji Jawa Timur terhadap Panel Harga pada 30 Desember 2026 mencatat cabai merah keriting Rp40.538/kg. Arsip provinsi tersedia untuk 99 pasangan komoditas dan provinsi. [Arsip Bapanas Agustus 2026, halaman 21](https://data.badanpangan.go.id/nfs_storage/public/publication/documents/1796616639.pdf#page=21) tetap diberi label historis. Jangan menyebutnya harga hari ini.
 4. **Uji di lapangan.** Ukur waktu muat lewat jaringan seluler dan periksa pemulihan saat kuota layanan habis. Pertahankan sistem uji internal sebagai tujuan bawaan demo.
 5. **Validasi dengan calon pengguna.** Amati apakah petani memahami selisih perbandingan, arti susut dan keputusan yang akan diambil. Catat waktu dan kesulitan. Angka simulasi belum membuktikan peningkatan pendapatan di lapangan.
 
@@ -44,7 +44,7 @@
 | Persetujuan | Basis data PostgreSQL aktif. Gemini membuat draf Rp29.000/kg dalam tiga panggilan. Draf belum dikirim saat diperiksa. Penerima internal merespons HTTP 200 sesudah persetujuan. Tidak ada pesan ke pengepul. |
 | Bukti transaksi | PDF tawar balik dan nota berhasil dibaca. Nilai bersih Rp32.610.000 bertahan setelah halaman dimuat ulang dan muncul di riwayat. Sesi demo ditutup dan akses tanpa sesi kembali mendapat HTTP 401. |
 | Akun | Konfirmasi email aktif. Dashboard menunjukkan Site URL produksi dan satu URL pengalihan ke `/login`. [Layanan email bawaan Supabase](https://supabase.com/docs/guides/auth/auth-smtp) terbatas pada alamat anggota tim. Uji layar konfirmasi, galat dan penanganan fragmen memakai data sintetis. |
-| Batas uji | Umpan harga provinsi belum terpasang di Vercel. Uji ini tidak mencakup pengiriman email sungguhan, webhook eksternal atau penyimpanan PDF akun terdaftar dari Vercel. |
+| Batas uji | Pengujian awal ini dilakukan sebelum integrasi Panel Harga. Uji ini tidak mencakup pengiriman email sungguhan, webhook eksternal atau penyimpanan PDF akun terdaftar dari Vercel. |
 
 ## Bukti uji integrasi Supabase
 
@@ -59,7 +59,7 @@
 | Auth dan Storage nyata | Dua akun sintetis terkonfirmasi berhasil masuk. Usulan Rp29.000/kg diterima penerima internal. Transaksi terkunci Rp32.610.000 dan dua jenis PDF tersimpan di bucket privat. Akun B menerima 404 untuk kedua dokumen milik A. Nota A tersedia setelah login ulang. |
 | Pembersihan uji | Dua akun terkonfirmasi dan dua PDF uji dihapus. Operasi sementara untuk data uji dinonaktifkan dan diverifikasi dengan 404. Sesi demo Chrome memakai kebijakan kedaluwarsa demo biasa. |
 | Gemini melalui Chrome | Lulus dalam mode AI_AGENT. Perbandingan memerlukan 2 panggilan model (3.694 ms). Penyusunan draf memerlukan 3 panggilan model (2.751 ms). Tidak ada pengiriman atau penguncian. Durasi merupakan satu pengamatan per skenario. |
-| Belum diverifikasi | Pendaftaran melalui kotak masuk nyata, ekstraksi pesan dengan Gemini, umpan harga provinsi dan webhook pihak ketiga. |
+| Belum diverifikasi | Pendaftaran melalui kotak masuk nyata, ekstraksi pesan dengan Gemini dan webhook pihak ketiga. |
 
 ## Bukti uji pada audit sebelumnya
 

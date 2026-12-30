@@ -941,6 +941,36 @@ dialog::backdrop {
 .priceReference p {
   margin-top: 3px;
 }
+.priceReference .marketValue {
+  gap: 6px;
+  margin-top: 4px;
+}
+.priceBadge {
+  padding: 3px 9px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 750;
+  color: #245835;
+  background: #d8eacb;
+}
+.priceBadge.historical {
+  color: #72440c;
+  background: #ffebbf;
+}
+.priceCheck {
+  border-top: 1px solid #d1e0c5;
+  margin-top: 6px;
+  padding-top: 8px;
+  gap: 6px;
+}
+.priceCheck .link {
+  min-height: 34px;
+  gap: 6px;
+}
+.priceCheck svg {
+  width: 15px;
+  height: 15px;
+}
 .app pre {
   background: #f6f2e8;
   border-radius: 14px;

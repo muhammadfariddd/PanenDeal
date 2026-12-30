@@ -150,7 +150,19 @@ export async function receipt(
   line("Bersih per kg awal", rp(c.per));
   const m = quote ? quote.market : b.deal?.market;
   if (m) {
-    line("Bapanas (" + m.region + ")", period(m) + " / " + rp(m.price) + "/kg");
+    line(
+      "Bapanas (" + m.region + ")",
+      (m.source === "archive"
+        ? "Arsip"
+        : m.source === "cache"
+          ? "Tersimpan"
+          : "Harian") +
+        " " +
+        period(m) +
+        " / " +
+        rp(m.price) +
+        "/kg",
+    );
     if (!m.comparable)
       label(
         "Referensi saja. Tingkat, mutu atau periode dapat berbeda.",

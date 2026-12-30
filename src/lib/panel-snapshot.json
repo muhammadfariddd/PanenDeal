@@ -1,0 +1,447 @@
+{
+  "fetched": 1798654338883,
+  "regions": {
+    "Aceh": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 69417
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7400
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 8257
+      }
+    },
+    "Sumatera Utara": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 47344
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 6852
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 8287
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 5886
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 24206
+      }
+    },
+    "Sumatera Barat": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 82385
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7850
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 8600
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6092
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 27833
+      }
+    },
+    "Jambi": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 64083
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 6770
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 7780
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6000
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 20500
+      }
+    },
+    "Sumatera Selatan": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 63000
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 8000
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6500
+      }
+    },
+    "Bengkulu": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 65000
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6500
+      }
+    },
+    "Lampung": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 71857
+      },
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 50000
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 8113
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 9203
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 7800
+      }
+    },
+    "Jawa Barat": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 51000
+      },
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 51769
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7100
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 9063
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6707
+      },
+      "Kedelai Biji Kering": {
+        "observed": "2026-12-30",
+        "price": 11000
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 23906
+      }
+    },
+    "Banten": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 50000
+      },
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 50000
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7100
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 8700
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 24800
+      }
+    },
+    "Jawa Tengah": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 49500
+      },
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 46667
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7676
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 9119
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 7510
+      },
+      "Kedelai Biji Kering": {
+        "observed": "2026-12-30",
+        "price": 10567
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 24667
+      }
+    },
+    "DI Yogyakarta": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 34933
+      },
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 42557
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7073
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 9007
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 7550
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 24433
+      }
+    },
+    "Jawa Timur": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 40538
+      },
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 46971
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7976
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 8847
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6978
+      },
+      "Kedelai Biji Kering": {
+        "observed": "2026-12-30",
+        "price": 11250
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 22317
+      }
+    },
+    "Bali": {
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 53273
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7524
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 8000
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6500
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 25500
+      }
+    },
+    "Nusa Tenggara Barat": {
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 47556
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7118
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 8300
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6514
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 20200
+      }
+    },
+    "Nusa Tenggara Timur": {
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 7500
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 5750
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 20000
+      }
+    },
+    "Kalimantan Barat": {
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 60000
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 6700
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 7883
+      }
+    },
+    "Kalimantan Tengah": {
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 86250
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7000
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 8808
+      }
+    },
+    "Kalimantan Selatan": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 30000
+      },
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 34500
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7150
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 8700
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 30000
+      }
+    },
+    "Sulawesi Utara": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 84000
+      },
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 126667
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6586
+      }
+    },
+    "Gorontalo": {
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 165000
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6325
+      }
+    },
+    "Sulawesi Tengah": {
+      "Cabai Merah Keriting": {
+        "observed": "2026-12-30",
+        "price": 59571
+      },
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 91667
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6076
+      }
+    },
+    "Sulawesi Selatan": {
+      "Cabai Rawit Merah": {
+        "observed": "2026-12-30",
+        "price": 75000
+      },
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 7100
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 8267
+      },
+      "Jagung Pipilan Kering": {
+        "observed": "2026-12-30",
+        "price": 6333
+      },
+      "Bawang Merah": {
+        "observed": "2026-12-30",
+        "price": 20000
+      }
+    },
+    "Sulawesi Tenggara": {
+      "Gabah Kering Panen": {
+        "observed": "2026-12-30",
+        "price": 6500
+      },
+      "Gabah Kering Giling": {
+        "observed": "2026-12-30",
+        "price": 8000
+      }
+    }
+  }
+}

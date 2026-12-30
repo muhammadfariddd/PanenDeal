@@ -100,6 +100,9 @@ export const termsSchema = z.object({
 export type Terms = z.infer<typeof termsSchema>;
 export type BatchInput = z.infer<typeof batchSchema>;
 export type Market = {
+  provider?: "panel";
+  fallback?:
+    "offline" | "unavailable" | "missing" | "region" | "province" | "stale";
   source: "live" | "cache" | "archive";
   region: string;
   observed: string;

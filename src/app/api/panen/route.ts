@@ -1,7 +1,7 @@
 import { history } from "@/lib/ledger";
 import { webhookConfig, dispatch, envelope, target } from "@/lib/delivery";
 import { receipt, hasStorage } from "@/lib/receipt";
-import { producerPrice } from "@/lib/bapanas";
+import { producerPrice, priceProvider } from "@/lib/bapanas";
 import { z } from "zod";
 import { auth, logout, getUser, save, Problem } from "@/lib/db";
 import { analyze, enabled, extract } from "@/lib/agent";
@@ -56,7 +56,7 @@ function services(data: Workspace) {
     webhook: wh ? { label: wh.label, key: wh.key } : null,
     storage: hasStorage() && !data.demo,
     postgres: !!(process.env.DATABASE_URL || process.env.PANENDEAL_EDGE_KEY),
-    market: !!process.env.BAPANAS_FEED_URL,
+    market: priceProvider() !== "archive",
   };
 }
 function supersede(b: Batch) {
@@ -103,6 +103,20 @@ export async function GET(req: Request) {
         headers: { "Cache-Control": "private, no-store" },
       });
     const { data } = await getUser();
+    if (params.get("view") === "price") {
+      const batch = data.batches.find((b) => b.id === params.get("batch"));
+      if (!batch || batch.cancelled)
+        throw new Problem("Panen tidak ditemukan.", 404);
+      const market = batch.deal
+        ? batch.deal.market
+        : await producerPrice(batch);
+      if (!market)
+        throw new Problem("Harga saat kesepakatan tidak tercatat.", 404);
+      return ok(
+        { market },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
     return ok(
       { data, ...services(data) },
       { headers: { "Cache-Control": "private, no-store" } },

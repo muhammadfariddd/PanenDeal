@@ -786,7 +786,7 @@ function SettingsView() {
               ["Data", services.postgres ? "PostgreSQL" : "SQLite lokal"],
               [
                 "Harga Bapanas",
-                services.market ? "Sumber dikonfigurasi" : "Arsip nasional",
+                services.market ? "Harga harian dan arsip" : "Arsip provinsi dan nasional",
               ],
               [
                 "Nota PDF",

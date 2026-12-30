@@ -44,7 +44,7 @@ Pilih **Coba Demo Gratis**. Kredensial tidak diperlukan. Setiap sesi demo mendap
 
 [Buka laporan uji Gemini di peramban](Bukti-Uji-Gemini.html) untuk membandingkan jejak dua skenario dari Chrome. Laporan memuat data sintetis dan tangkapan layar hasil uji. Model `gemini-3.5-flash-lite` memanggil empat alat dalam dua permintaan untuk perbandingan. Saat petani meminta tawar balik, lima alat dipanggil dalam tiga permintaan. Draf Rp29.000/kg muncul di halaman persetujuan dan pengujian berhenti sebelum mengirim pesan.
 
-Untuk mengulang uji antarmuka di Windows, pastikan proyek masih menggunakan Free tier dan punya kuota. Jalankan pratinjau dengan Gemini, Supabase dan arsip harga nasional di port 3145. Dari terminal PowerShell terpisah, jalankan perintah ini. Pengujian menghubungi Google dan Supabase. Jangan menjalankan seluruh rangkaian transaksi biasa terhadap server berkunci karena setiap analisis dapat memakan kuota.
+Untuk mengulang uji antarmuka di Windows, pastikan proyek masih menggunakan Free tier dan punya kuota. Jalankan pratinjau dengan Gemini, Supabase dan arsip harga di port 3145. Dari terminal PowerShell terpisah, jalankan perintah ini. Pengujian menghubungi Google dan Supabase. Jangan menjalankan seluruh rangkaian transaksi biasa terhadap server berkunci karena setiap analisis dapat memakan kuota.
 
 ```powershell
 $env:PD_GEMINI_TEST = 'free-confirmed'
@@ -131,14 +131,25 @@ Salin `.env.example` ke `.env.local` untuk layanan yang ingin dipakai, lalu mula
 | `DATABASE_URL` | Koneksi PostgreSQL termasuk Supabase. Gunakan koneksi terenkripsi dan basis data khusus yang bisa diakses server. Pada Vercel gunakan PostgreSQL langsung atau koneksi Edge di atas. |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Isi keduanya untuk Supabase Auth. Sesi aplikasi tetap dikelola PanenDeal setelah proses masuk. |
 | `SUPABASE_SECRET_KEY`, `SUPABASE_ATTACHMENT_BUCKET` | Bersama `SUPABASE_URL`, mengaktifkan arsip PDF di bucket privat untuk akun terdaftar. Nama bucket bebas, misalnya `panendeal-nota`. |
-| `BAPANAS_FEED_URL`, `BAPANAS_API_KEY` | Alamat HTTPS layanan harga berizin dengan format di bawah ini dan kunci opsional di header `X-API-Key`. |
+| `BAPANAS_FEED_URL`, `BAPANAS_API_KEY` | Pilih `panel`, `archive`, atau URL HTTPS berizin. `X-API-Key` hanya digunakan untuk URL khusus. |
 | `PANENDEAL_WEBHOOK_URL`, `WEBHOOK_SIGNING_SECRET` | Aktifkan pilihan webhook eksternal yang telah diverifikasi pengelola. Gunakan rahasia acak unik yang dibagikan secara aman dengan penerima. |
 
 ### Harga produsen
 
+Buka **Coba Demo Gratis → Cabai Merah Keriting → Proses Pande**. Panel menampilkan harga provinsi per kg, tanggal observasi, sumber, waktu pengambilan dan selisih dengan harga tawaran sebelum potongan. Pilih **Cek ulang** untuk membaca acuan dari server. Ini tidak menjalankan Gemini dan tetap menghormati masa simpan cache. Sesudah kesepakatan dikunci, acuan pada saat itu tetap melekat pada transaksi dan nota.
+
+- Di Vercel, `BAPANAS_FEED_URL` kosong memakai `panel`. Secara lokal, nilai kosong memakai `archive` agar uji biasa tidak mengakses jaringan. Isi `BAPANAS_FEED_URL=panel` sebelum menjalankan server lokal untuk menguji koneksi langsung.
+- Aplikasi meminta [Panel Harga Pangan Bapanas](https://panelharga.badanpangan.go.id/harga-produsen) melalui server. [Contoh respons Jawa Timur](https://api-panelhargav2.badanpangan.go.id/api/front/harga-pangan-informasi?province_id=15&level_harga_id=1) memakai kode internal provinsi dan level produsen. [Daftar provinsi](https://api-panelhargav2.badanpangan.go.id/api/provinces?search=) menandai wilayah pemantauan. Hanya dua parameter tersebut dikirim ke Panel. Endpoint publik ini dapat berubah.
+- Rute `GET /api/panen?view=price&batch=cabai` memeriksa sesi dan mengambil wilayah dari panen milik akun. Batas waktu jaringan empat detik, cache database enam jam per provinsi. Jika sumber tidak dapat dijangkau atau seluruh harga kosong, server menunggu lima menit sebelum mencoba lagi.
+- Server mencocokkan komoditas, kode, tingkat harga, wilayah, satuan dan tanggal WIB. Bila angka hari ini kosong atau nol, angka kemarin hanya dipakai bila tanggal pada baris dan metadata cocok. Harga penggilingan ditandai terpisah. Panel tidak menyatakan mutu dan biaya spesifik petani. Oleh sebab itu, selisih harga awal tidak digunakan untuk memberi vonis kewajaran bersih atau mengubah peringkat penawaran.
+- Bila harga harian tidak bisa digunakan, server mencari arsip provinsi dengan komoditas yang sama, lalu arsip nasional. Keduanya berlabel historis. `src/lib/panel-snapshot.json` memuat 99 observasi dari 23 provinsi pada 30 Desember 2026. Gunakan `npm run prices:snapshot` untuk mengecek ketersediaan dan `npm run prices:snapshot -- --write` untuk mengganti arsip secara manual. Periksa tanggal dan cakupan sebelum commit.
+- Untuk menguji mode panel di Chrome pada server lokal aktif, jalankan `$env:PD_PRICE_TEST='local'` lalu `npm.cmd run e2e -- tests/price.spec.ts --output test-results/panel` di PowerShell. Nilai `vercel` menjalankan pemeriksaan serupa di domain publik dengan sesi demo yang dikeluarkan setelah uji. Hapus variabel tersebut setelah selesai. Uji ini melaporkan sumber sebenarnya termasuk jika beralih ke arsip.
+
 Aplikasi menyertakan harga nasional tujuh komoditas dari [publikasi Bapanas bulan Agustus 2026, halaman 21](https://data.badanpangan.go.id/nfs_storage/public/publication/documents/1796616639.pdf#page=21). Contohnya, cabai merah keriting Rp26.496/kg. Arsip hanya memberi konteks historis. Harga gabah kering giling pada tabel tersebut berada di tingkat penggilingan.
 
-`src/lib/bapanas.ts` memanggil GET dengan parameter `crop`, `province` dan `level=PRODUCER`. Kontrak aplikasi menggunakan data yang sudah dinormalisasi. Akses langsung ke API Panel Harga belum diverifikasi. Penyedia berizin perlu memetakan responsnya ke bentuk berikut. Contoh ini data uji.
+#### Alternatif penyedia dengan format khusus
+
+Jika `BAPANAS_FEED_URL` berupa URL HTTPS, server memanggil penyedia tersebut dengan parameter `crop`, `province` dan `level=PRODUCER`. Penyedia berizin perlu memetakan responsnya ke bentuk berikut. Contoh ini data uji.
 
 ```json
 {

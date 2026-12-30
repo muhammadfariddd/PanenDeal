@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
+  RefreshCw,
   ChevronDown,
   ChartNoAxesCombined,
   FileDown,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react";
 import {
   type Batch,
+  type Market,
   type Offer,
   type Trace,
   type Log,
@@ -20,13 +22,14 @@ import {
   provinces,
 } from "@/lib/domain";
 import {
-  archive,
+  priceNote,
   benchmarkGuide,
   marketVerdict,
   period,
   priceSource,
 } from "@/lib/market";
 import { useFarm } from "./App";
+import { request } from "./shared";
 
 export function Province({ value }: { value?: string }) {
   return (
@@ -42,7 +45,56 @@ export function Province({ value }: { value?: string }) {
   );
 }
 export function PriceCard({ b, o }: { b: Batch; o: Offer }) {
-  const m = b.deal?.market ?? o.trace?.market ?? archive(b.crop);
+  const [current, setCurrent] = useState<Market>();
+  const [attempt, refresh] = useState(0);
+  const [loading, setLoading] = useState(!b.deal);
+  const [failed, setFailed] = useState(false);
+  const { services } = useFarm();
+  useEffect(() => {
+    if (b.deal) return;
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    request(undefined, {}, "?view=price&batch=" + encodeURIComponent(b.id))
+      .then((response) => {
+        if (active) setCurrent(response.market);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [b.id, b.crop, b.province, b.grade, b.deal, attempt]);
+  const m = b.deal?.market ?? current ?? o.trace?.market;
+  if (!m)
+    return (
+      <div className="priceReference" role="status">
+        <b>
+          <ChartNoAxesCombined /> Harga produsen
+        </b>
+        {loading ? (
+          <p>Memeriksa acuan Bapanas…</p>
+        ) : (
+          <>
+            <p>Acuan belum dapat dimuat. Perhitungan bersih tetap tersedia.</p>
+            {!b.deal && (
+              <button className="link" onClick={() => refresh((n) => n + 1)}>
+                Coba lagi
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    );
+  const daily = m.source !== "archive";
+  const diff = o.price - m.price;
+  const showGap =
+    daily && m.provider === "panel" && b.crop !== "Gabah Kering Giling";
+
   const c = calc(b.weight, o),
     verdict = marketVerdict(m, c.per);
   const guide = !b.deal && benchmarkGuide(m, o.price, c.per, c.fee, b.weight);
@@ -50,13 +102,27 @@ export function PriceCard({ b, o }: { b: Batch; o: Offer }) {
     <div className="priceReference">
       <div className="bar">
         <b>
-          <ChartNoAxesCombined /> Harga produsen
+          <ChartNoAxesCombined />{" "}
+          {b.crop === "Gabah Kering Giling"
+            ? "Harga penggilingan"
+            : "Harga produsen"}
         </b>
         <a href={m.reference} target="_blank" rel="noreferrer" className="link">
           Bapanas <ArrowUpRight />
         </a>
       </div>
-      <strong>{rp(m.price)}/kg</strong>
+      <div className="bar marketValue">
+        <strong>{rp(m.price)}/kg</strong>
+        <span className={"priceBadge" + (daily ? "" : " historical")}>
+          {b.deal
+            ? "Saat sepakat"
+            : m.source === "archive"
+              ? "Historis"
+              : m.source === "cache"
+                ? "Tersimpan"
+                : "Dari sumber"}
+        </span>
+      </div>
       {guide && (
         <p>
           Patokan bawah {rp(guide.floor)}/kg · Usulan menurut acuan{" "}
@@ -64,21 +130,57 @@ export function PriceCard({ b, o }: { b: Batch; o: Offer }) {
         </p>
       )}
       <small>
-        {priceSource(m)} · {period(m)}
-        {b.crop === "Gabah Kering Giling" ? " · Penggilingan" : ""}
+        {m.region} · {period(m)}
+        {b.crop === "Kedelai Biji Kering" && m.provider === "panel"
+          ? " · Kedelai lokal"
+          : ""}
+        {b.deal && " · " + priceSource(m).split(" · ")[0]}
       </small>
+      {showGap && (
+        <p>
+          {diff === 0
+            ? "Harga tawaran sama dengan acuan."
+            : "Sebelum potongan, tawaran " +
+              rp(Math.abs(diff)) +
+              "/kg lebih " +
+              (diff > 0 ? "tinggi" : "rendah") +
+              " dari acuan."}
+        </p>
+      )}
       {verdict ? (
         <p>
           {verdict.label} · Selisih bersih {verdict.gap.toLocaleString("id-ID")}
           % dari acuan. Ambang ditetapkan PanenDeal.
         </p>
       ) : (
-        <p>
-          {m.source === "archive"
-            ? "Data historis nasional. "
-            : "Periode, mutu atau dasar biaya belum sebanding. "}
-          Peringkat hanya memakai tawaran panen ini.
-        </p>
+        <p>{priceNote(m)} Peringkat hanya memakai tawaran panen ini.</p>
+      )}
+      {!b.deal && (
+        <div className="bar priceCheck">
+          <small role="status">
+            {loading
+              ? "Memeriksa harga…"
+              : failed
+                ? "Gagal memeriksa ulang."
+                : m.fetched
+                  ? (daily ? "Diambil " : "Arsip ") +
+                    day(m.fetched) +
+                    " · " +
+                    time(m.fetched) +
+                    " WIB"
+                  : "Arsip Bapanas"}
+          </small>
+          {!!b.province && (services.market || failed) && (
+            <button
+              type="button"
+              className="link"
+              disabled={loading}
+              onClick={() => refresh((n) => n + 1)}
+            >
+              <RefreshCw /> Cek ulang
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

@@ -73,6 +73,8 @@ export function marketVerdict(m: Market, per: number) {
   if (
     !m.comparable ||
     m.source === "archive" ||
+    m.provider === "panel" ||
+    m.observed > dateInput() ||
     m.observed < dateInput(Date.now() - 86400000 * 2)
   )
     return null;
@@ -118,7 +120,26 @@ export function period(m: Market) {
 }
 export const priceSource = (m: Market) =>
   m.source === "archive"
-    ? "Arsip nasional"
+    ? m.region === "Nasional"
+      ? "Arsip nasional"
+      : "Arsip · " + m.region
     : m.source === "cache"
       ? "Tersimpan · " + m.region
       : "Data provinsi · " + m.region;
+
+export function priceNote(m: Market) {
+  if (m.source === "archive") {
+    const reason = {
+      province: "Provinsi belum dipilih.",
+      region: "Provinsi ini belum dipantau di tingkat produsen.",
+      missing: "Harga harian komoditas ini belum tersedia di provinsimu.",
+      unavailable: "Panel Harga belum dapat dijangkau.",
+      offline: "Mode arsip aktif.",
+      stale: "Acuan harian sudah lewat.",
+    }[m.fallback ?? "missing"];
+    return reason + " Data ini hanya untuk referensi historis.";
+  }
+  if (m.provider === "panel")
+    return "Harga wilayah ini belum memperhitungkan mutu, susut, dan biaya panenmu.";
+  return "Periode, mutu atau dasar biaya belum sebanding.";
+}

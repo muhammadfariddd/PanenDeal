@@ -65,7 +65,7 @@ export async function extract(message: string) {
 }
 
 import { producerPrice } from "./bapanas";
-import { period, marketVerdict } from "./market";
+import { period, marketVerdict, priceSource } from "./market";
 import type { LanguageModel } from "ai";
 type FallbackReason = NonNullable<Trace["fallbackReason"]>;
 const fallbackNotes: Record<FallbackReason, string> = {
@@ -134,7 +134,7 @@ export async function analyze(
       return record(
         "get_bapanas_producer_price",
         { komoditas: b.crop, provinsi: b.province || "Belum dipilih" },
-        market.region +
+        priceSource(market) +
           " · " +
           period(market) +
           " · " +
