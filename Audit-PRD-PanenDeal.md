@@ -6,22 +6,22 @@
 
 | Bagian PRD | Sudah tersedia dalam aplikasi | Yang masih perlu diselesaikan |
 |---|---|---|
-| §3 dan §6.3.A • Halaman publik | Bagian masalah, empat solusi, contoh hitung, empat langkah, FAQ, pendaftaran, demo, dan atribusi. Halaman utama dapat dibangun statis, sedangkan menu memeriksa sesi secara terpisah. | Ukur LCP pada URL publik dan perangkat sasaran. Uji indeks mesin pencari setelah publikasi. |
+| §3 dan §6.3.A • Halaman publik | Bagian masalah, empat solusi, contoh hitung, empat langkah, FAQ, pendaftaran, demo, dan atribusi. Halaman utama dapat dibangun statis, sedangkan menu memeriksa sesi secara terpisah. | Ukur kembali LCP di perangkat sungguhan dan jaringan seluler. Periksa indeks mesin pencari. |
 | §4 dan §9.4 • Desain dan aksesibilitas | Navigasi desktop dan ponsel, tombol berlabel, dialog, contoh data, pose Pande dari aset pemilik dan tabel yang bisa digeser. | Belum ada aset khusus Pande membawa papan berhenti. Gerbang persetujuan memakai pose berpikir. Audit pembaca layar, kontras menyeluruh, Safari iOS dan Firefox belum selesai. |
-| §6.3.B • Akun | Login lokal, pendaftaran dengan provinsi dan nomor WhatsApp opsional, sesi demo terpisah, reset, pembatasan percobaan masuk. | Login Supabase lulus uji dua akun terkonfirmasi. Pengiriman email dan URL pengalihan Auth perlu diuji. Sesi aplikasi memakai cookie HttpOnly sendiri. Pembatasan permintaan masih per proses server. |
+| §6.3.B • Akun | Login lokal, pendaftaran dengan provinsi dan nomor WhatsApp opsional, sesi demo terpisah, reset, pembatasan percobaan masuk. | Login Supabase lulus uji dua akun terkonfirmasi. Site URL dan URL login produksi sudah tersimpan di Supabase. Perjalanan tautan dari kotak masuk nyata perlu diuji. Sesi aplikasi memakai cookie HttpOnly sendiri. Pembatasan permintaan masih per proses server. |
 | §6.2 dan §6.3.C • Panen dan tawaran | 7 komoditas, 1–10 tawaran per panen, hitung bersih, matriks biaya dan susut, penolakan serta pengaktifan kembali. Tawaran ditolak tetap tersimpan dalam batas sepuluh. | Sejumlah status diturunkan dari data tawaran, draf, dan keputusan. Skema enum lengkap pada PRD belum diterapkan. |
 | §6.3.D–E • Pande | Formulir atau pesan, konfirmasi isian yang belum jelas, analisis melalui AI SDK, enam alat, riwayat, simulasi, draf dan jejak proses. Pengiriman serta penguncian hanya dapat dijalankan petani. | Kedua skenario analisis telah lulus dengan Gemini 3.5 Flash-Lite. Uji ekstraksi pesan melalui Gemini secara terpisah. Pembacaan lokal mengenali pola terbatas, jadi angka tetap perlu diperiksa. Langkah agen belum ditampilkan secara langsung ketika sedang berjalan. |
 | §6.3.F–G • Persetujuan | Draf tersimpan, persetujuan pengiriman, POST ke penerima uji, draf WhatsApp, dua jenis PDF, penguncian permanen dan pencegahan transaksi ganda. | Webhook eksternal dibatasi ke tujuan HTTPS yang diatur pengelola. Tujuan bebas per akun, validasi DNS terhadap alamat privat dan event opsional `deal.confirmed` belum ada. Bucket privat Supabase berhasil menyimpan kedua PDF dan aplikasi menolak akses silang. |
 | §6.3.H • Riwayat | Sepuluh transaksi per halaman dengan filter komoditas dan hasil negosiasi. Tersedia tautan nota, riwayat aktivitas, dan inspektor pengiriman. | Ringkasan audit dibuka melalui halaman panen. Batas 50 berlaku untuk tanda terima sandbox dan tampilan inspektor. Jurnal panen disimpan terpisah dalam dokumen akun. |
 | §7 • Harga dan validasi | Bobot dua desimal, rupiah bulat, biaya penjualan, target penyama, ambang pasar bersyarat dan pembulatan usulan. | Umpan provinsi harus disediakan dalam format yang didokumentasikan di README. Arsip nasional tidak menentukan kewajaran harga lokal. |
-| §8–10 • Basis data dan infrastruktur | SQLite lokal dan PostgreSQL, tabel kesepakatan dengan kunci gabungan, pemeriksaan pemilik, revisi atomik, RLS PostgreSQL, metadata dan pemeriksaan layanan. | Penyimpanan profil, tawaran, persetujuan dan jejak agen masih berbasis JSON per akun. Belum ada normalisasi penuh Drizzle, kebijakan per tabel berbasis `auth.uid()`, CSP ketat atau deployment Vercel. Sebagian aksi menggunakan satu rute `/api/panen`. |
+| §8–10 • Basis data dan infrastruktur | SQLite lokal dan PostgreSQL, tabel kesepakatan dengan kunci gabungan, pemeriksaan pemilik, revisi atomik, RLS PostgreSQL, metadata dan pemeriksaan layanan. | Penyimpanan profil, tawaran, persetujuan dan jejak agen masih berbasis JSON per akun. Vercel sudah aktif. Belum ada normalisasi penuh Drizzle, kebijakan per tabel berbasis `auth.uid()` atau CSP ketat. Sebagian aksi menggunakan satu rute `/api/panen`. |
 
 ## Hal yang paling penting sebelum lomba
 
 1. **Tampilkan jejak kedua analisis.** Pada uji sintetis, perbandingan berhenti tanpa draf. Tawar balik menghasilkan draf yang menunggu persetujuan. Gunakan port 3140 untuk memperlihatkan mode lokal tanpa kuota.
 2. **Validasi pendaftaran email.** Pastikan email konfirmasi Supabase tiba di kotak masuk tim dan tautannya mengarah ke aplikasi. Login ulang dan pemisahan akses PDF sudah diuji dengan dua akun terkonfirmasi.
 3. **Verifikasi data pasar.** Cocokkan satu respons provinsi dengan sumber berizin, tanggal, tingkat produsen, satuan, komoditas, mutu, dan dasar biayanya. [Arsip Bapanas Agustus 2026, halaman 21](https://data.badanpangan.go.id/nfs_storage/public/publication/documents/1796616639.pdf#page=21) tetap diberi label historis. Jangan menyebutnya harga hari ini.
-4. **Uji hosting.** Verifikasi URL HTTPS, origin webhook internal, unduhan, dua persetujuan, akses ponsel, pemulihan saat batas layanan terlampaui dan performa pada jaringan seluler. Pertahankan sistem uji internal sebagai tujuan bawaan demo.
+4. **Uji di lapangan.** Ukur waktu muat lewat jaringan seluler dan periksa pemulihan saat kuota layanan habis. Pertahankan sistem uji internal sebagai tujuan bawaan demo.
 5. **Validasi dengan calon pengguna.** Amati apakah petani memahami selisih perbandingan, arti susut dan keputusan yang akan diambil. Catat waktu dan kesulitan. Angka simulasi belum membuktikan peningkatan pendapatan di lapangan.
 
 ## Alur pengecekan singkat
@@ -33,9 +33,22 @@
 - Pada simulasi ini, Rp32.610.000 berarti Rp1.140.000 di atas tawaran awal Pak Hendra atau Rp210.000 di atas tawaran Bu Sari. Kedua selisih memakai pembanding berbeda.
 - Ulangi dengan penolakan satu tawaran dan dengan pesan yang berisi komisi dalam persen. Periksa bahwa draf lama dibatalkan, komisi meminta total rupiah, dan tidak ada pengiriman otomatis.
 
+## Uji Vercel
+
+[PanenDeal di Vercel](https://panen-deal.vercel.app) dapat dibuka tanpa akun Vercel. Untuk penjurian, gunakan **Coba Demo Gratis** dengan data contoh. Pengujian berikut dilakukan pada deployment awal sebelum pembaruan antarmuka konfirmasi.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Halaman umum | Beranda, login, pendaftaran dan `/api/health` merespons HTTP 200. URL kanonis dan gambar Open Graph memakai domain produksi. Tampilan 1366 dan 390 piksel tidak meluap secara horizontal. |
+| Kinerja beranda | Tiga pengukuran ulang Chrome per lebar layar. LCP desktop 1.948, 3.880 dan 1.424 ms. LCP layar 390 piksel 1.416, 996 dan 844 ms. Satu pengukuran ulang melampaui target 2.500 ms. Ini simulasi ukuran layar di komputer, bukan pengukuran jaringan seluler. |
+| Persetujuan | Basis data PostgreSQL aktif. Gemini membuat draf Rp29.000/kg dalam tiga panggilan. Draf belum dikirim saat diperiksa. Penerima internal merespons HTTP 200 sesudah persetujuan. Tidak ada pesan ke pengepul. |
+| Bukti transaksi | PDF tawar balik dan nota berhasil dibaca. Nilai bersih Rp32.610.000 bertahan setelah halaman dimuat ulang dan muncul di riwayat. Sesi demo ditutup dan akses tanpa sesi kembali mendapat HTTP 401. |
+| Akun | Konfirmasi email aktif. Dashboard menunjukkan Site URL produksi dan satu URL pengalihan ke `/login`. [Layanan email bawaan Supabase](https://supabase.com/docs/guides/auth/auth-smtp) terbatas pada alamat anggota tim. Uji layar konfirmasi, galat dan penanganan fragmen memakai data sintetis. |
+| Batas uji | Umpan harga provinsi belum terpasang di Vercel. Uji ini tidak mencakup pengiriman email sungguhan, webhook eksternal atau penyimpanan PDF akun terdaftar dari Vercel. |
+
 ## Bukti uji integrasi Supabase
 
-[Buka pratinjau yang terhubung ke Supabase](http://127.0.0.1:3145/) atau gunakan [panduan peluncuran](Panduan-Cloud-PanenDeal.html#salinan). Web berjalan di komputer pemilik. Proyek Supabase Singapura menyediakan database, autentikasi dan arsip privat. Versi SQLite tetap tersedia di port 3140.
+[Buka pratinjau yang terhubung ke Supabase](http://127.0.0.1:3145/) atau gunakan [panduan peluncuran](Panduan-Cloud-PanenDeal.html#salinan). Pengujian bagian ini menggunakan server web di komputer pemilik. Proyek Supabase Singapura menyediakan database, autentikasi dan arsip privat. Versi SQLite tetap tersedia di port 3140.
 
 | Pemeriksaan | Hasil |
 |---|---|
@@ -46,7 +59,7 @@
 | Auth dan Storage nyata | Dua akun sintetis terkonfirmasi berhasil masuk. Usulan Rp29.000/kg diterima penerima internal. Transaksi terkunci Rp32.610.000 dan dua jenis PDF tersimpan di bucket privat. Akun B menerima 404 untuk kedua dokumen milik A. Nota A tersedia setelah login ulang. |
 | Pembersihan uji | Dua akun terkonfirmasi dan dua PDF uji dihapus. Operasi sementara untuk data uji dinonaktifkan dan diverifikasi dengan 404. Sesi demo Chrome memakai kebijakan kedaluwarsa demo biasa. |
 | Gemini melalui Chrome | Lulus dalam mode AI_AGENT. Perbandingan memerlukan 2 panggilan model (3.694 ms). Penyusunan draf memerlukan 3 panggilan model (2.751 ms). Tidak ada pengiriman atau penguncian. Durasi merupakan satu pengamatan per skenario. |
-| Belum diverifikasi | Pendaftaran melalui kotak masuk nyata, ekstraksi pesan dengan Gemini, umpan harga provinsi, webhook pihak ketiga dan pratinjau Vercel terbatas. |
+| Belum diverifikasi | Pendaftaran melalui kotak masuk nyata, ekstraksi pesan dengan Gemini, umpan harga provinsi dan webhook pihak ketiga. |
 
 ## Bukti uji pada audit sebelumnya
 

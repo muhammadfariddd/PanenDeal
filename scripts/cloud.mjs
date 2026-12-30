@@ -160,6 +160,17 @@ if (process.env.PANENDEAL_EDGE_KEY) {
         settings.ok && config.external?.email === true,
         "Supabase Auth merespons dan login email tersedia.",
       );
+      if (settings.ok && config.external?.email) {
+        if (config.disable_signup === true) {
+          console.log("[AUTH] Pendaftaran pengguna baru dinonaktifkan.");
+        } else if (typeof config.mailer_autoconfirm === "boolean") {
+          console.log(
+            config.mailer_autoconfirm
+              ? "[AUTH] Email dikonfirmasi otomatis."
+              : "[AUTH] Pengguna perlu membuka tautan konfirmasi email. Periksa SMTP dan URL pengalihan.",
+          );
+        }
+      }
     }
     if (bucket) {
       const res = await edgeRequest(create ? "create-bucket" : "bucket");

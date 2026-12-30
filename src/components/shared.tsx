@@ -104,16 +104,50 @@ export function Demo({
         {!busy && <ArrowRight />}
       </button>
       {error && (
-        <button onClick={() => setError("")} role="alert" className="toast">
+        <button
+          type="button"
+          onClick={() => setError("")}
+          role="alert"
+          className="toast"
+        >
           {error} <X />
         </button>
       )}
     </>
   );
 }
+// PanenDeal uses its own HttpOnly session after password login. Never use
+// the email link fragment as proof of identity or forward its tokens.
+export function consumeEmailReturn() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const query = new URLSearchParams(location.search);
+  const error =
+    hash.has("error") ||
+    hash.has("error_code") ||
+    query.has("error") ||
+    query.has("error_code");
+  if (
+    !error &&
+    !hash.has("access_token") &&
+    !hash.has("refresh_token") &&
+    !query.has("code")
+  )
+    return;
+  history.replaceState(history.state, "", location.pathname);
+  return error ? "error" : "login";
+}
+
 export function Navbar() {
   const [signed, setSigned] = useState(false);
   useEffect(() => {
+    // Older confirmation emails can still return to the Site URL.
+    const confirmation = consumeEmailReturn();
+    if (confirmation) {
+      location.replace(
+        confirmation === "error" ? "/login?error=confirmation" : "/login",
+      );
+      return;
+    }
     let active = true;
     request(undefined, {}, "?view=session")
       .then((r) => {

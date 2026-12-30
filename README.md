@@ -2,6 +2,31 @@
 
 Aplikasi web untuk petani yang ingin membandingkan tawaran pembelian seluruh stok panen, mencoba syarat negosiasi, dan mencatat hasil kesepakatan. Pande mendampingi pengguna dari pengisian biaya sampai penerbitan nota.
 
+## Coba di Vercel
+
+Buka [PanenDeal](https://panen-deal.vercel.app) dan pilih **Coba Demo Gratis**. Juri bisa langsung mencoba negosiasi dengan data contoh tanpa membuat akun. Pilih **Cabai Merah Keriting → Pak Hendra → Siapkan tawar balik**. Tinjau harga dan tujuan sebelum menyetujui. Pengiriman demo hanya menuju penerima uji internal. Gunakan data fiktif.
+
+### Pendaftaran dan konfirmasi email
+
+- Atur `APP_URL` di Vercel dan **Site URL** di Supabase Authentication ke `https://panen-deal.vercel.app`. Izinkan alamat lengkap `https://panen-deal.vercel.app/login` di **Redirect URLs**. Sesuaikan keduanya jika domain berganti. Lihat [panduan pengalihan Supabase](https://supabase.com/docs/guides/auth/redirect-urls).
+- Saat konfirmasi email aktif, pendaftaran yang menunggu konfirmasi mendapat HTTP 202. Buka tautan konfirmasi lalu masuk dengan email dan kata sandi. Hanya proses masuk yang membuat sesi aplikasi dalam alur ini. Tautan lama yang kembali ke beranda juga ditangani.
+- [SMTP bawaan Supabase](https://supabase.com/docs/guides/auth/auth-smtp) hanya mengirim ke alamat anggota tim proyek. Untuk membuka pendaftaran bagi pengguna lain, hubungkan SMTP khusus dan uji dengan kotak masuk yang diizinkan. Pertahankan konfirmasi email. Jangan memasukkan kredensial SMTP ke repositori.
+
+### Uji setelah deployment
+
+Jalankan dari PowerShell dengan Chrome terpasang. Mode `public` hanya membuka halaman umum dan memeriksa layanan. File hasil uji tersimpan di `test-results/vercel`.
+
+```powershell
+$env:PD_DEPLOY_TEST = 'public'
+try {
+  npm.cmd run e2e -- tests/deployment.spec.ts --retries=0 --output test-results/vercel
+} finally {
+  Remove-Item Env:PD_DEPLOY_TEST
+}
+```
+
+Mode `demo` juga membuat sesi sintetis di Vercel, menyiapkan tawar balik, mengirim ke penerima internal, mencatat balasan contoh, mengunci kesepakatan, memeriksa dua PDF serta riwayat, lalu keluar. Mode ini memakai kuota Gemini bila model terhubung. Pastikan kuota gratis tersedia sebelum mengubah `public` menjadi `demo`. Pengujian membatasi tujuan ke domain produksi di atas. Jangan jalankan seluruh suite lokal terhadap URL publik.
+
 ## Mulai di komputer lokal
 
 Gunakan Node.js 22.14+ dengan dukungan `node:sqlite`, npm, dan peramban modern. Pengembangan awal diuji di Windows dengan Node.js 22.14 dan Chrome. Dari direktori berisi `package.json`, jalankan perintah berikut.
@@ -51,7 +76,7 @@ Gunakan **Buka-Konfigurasi.cmd** di direktori proyek untuk membuka profil Window
 - Fungsi Edge `panendeal` menerima nama operasi yang telah ditentukan di `src/lib/statements.mjs` dan parameter terikat. Ia menolak permintaan tanpa kunci server. Layanan menggunakan [variabel lingkungan bawaan Supabase](https://supabase.com/docs/guides/functions/secrets) untuk database dan Storage. Bucket `panendeal-nota` menerima PDF privat maksimum 2 MiB.
 - Mode Edge menggunakan `PANENDEAL_EDGE_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` dan `SUPABASE_ATTACHMENT_BUCKET=panendeal-nota`. Kosongkan `DATABASE_URL` dan `SUPABASE_SECRET_KEY` pada mode ini. Kode yang dijalankan pada peramban tidak memerlukan rahasia.
 - Sumber fungsi ada di `scripts/panendeal-edge.mjs`. Pada deployment, bundel dengan `src/lib/statements.mjs` sebagai `./statements.mjs`, sesuaikan jalur impornya dan ganti `__EDGE_SHA256__` dengan digest SHA-256 heksadesimal dari teks kunci server acak 64 karakter heksadesimal. Autentikasi fungsi memeriksa kunci melalui header `x-pd-server`. Verifikasi JWT gateway dinonaktifkan untuk fungsi ini. Jangan pasang kode dengan pemeriksaan kunci dinonaktifkan. Saat merotasi kunci, perbarui digest fungsi dan profil server bersama.
-- Dua akun uji sementara dengan email terkonfirmasi telah menguji login, riwayat, penguncian dan penolakan akses silang. Akun dan dua PDF uji kemudian dibersihkan. Penerimaan email konfirmasi melalui kotak masuk nyata dan tujuan pengalihan masih perlu diuji sebelum mengundang pengguna. Gunakan [pengaturan URL Auth](https://supabase.com/docs/guides/auth/redirect-urls).
+- Dua akun uji sementara dengan email terkonfirmasi telah menguji login, riwayat, penguncian dan penolakan akses silang. Akun dan dua PDF uji kemudian dibersihkan. Kedua URL produksi sudah diperiksa di dashboard. Penerimaan email dan perjalanan tautan dari kotak masuk nyata masih perlu diuji sebelum mengundang pengguna. Gunakan [pengaturan URL Auth](https://supabase.com/docs/guides/auth/redirect-urls).
 - Untuk menguji dua server yang sedang menyala, gunakan `$env:PD_DUAL_TEST='1'` lalu `npm.cmd run e2e -- tests/preview.spec.ts`. Kode `scripts/two-accounts.mjs` mengekspor `verifyAccounts` untuk sepasang akun uji terkonfirmasi. Uji ini menulis kesepakatan sungguhan dalam lingkungan uji. Gunakan hanya akun khusus QA.
 
 ## Perintah demo dan alternatif konfigurasi langsung
@@ -101,7 +126,7 @@ Salin `.env.example` ke `.env.local` untuk layanan yang ingin dipakai, lalu mula
 
 | Variabel | Kegunaan |
 |---|---|
-| `APP_URL` | Origin aplikasi untuk metadata, cookie Secure dan webhook internal. Gunakan `http://127.0.0.1:3140` saat demo lokal dan URL HTTPS sebenarnya di hosting sebelum build. |
+| `APP_URL` | Origin aplikasi untuk metadata, cookie Secure, pengalihan konfirmasi email dan webhook internal. Gunakan `http://127.0.0.1:3140` saat demo lokal dan URL HTTPS sebenarnya di hosting sebelum build. |
 | `GOOGLE_GENERATIVE_AI_API_KEY`, `GEMINI_MODEL_ID` | Mengaktifkan Google Gemini. ID bawaan mengikuti PRD, `gemini-3.5-flash-lite`. Pastikan model dan pemanggilan alat tersedia di proyek yang dipilih. |
 | `DATABASE_URL` | Koneksi PostgreSQL termasuk Supabase. Gunakan koneksi terenkripsi dan basis data khusus yang bisa diakses server. Pada Vercel gunakan PostgreSQL langsung atau koneksi Edge di atas. |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Isi keduanya untuk Supabase Auth. Sesi aplikasi tetap dikelola PanenDeal setelah proses masuk. |
@@ -154,7 +179,7 @@ Setelah persetujuan akhir, petani dapat mengunduh nota dari `/api/nota/[id]`. Pa
 - `npm run test:postgres` memerlukan `PD_TEST_DATABASE_URL` untuk database PostgreSQL lokal khusus uji. Pengujian memasang skema, memeriksa isolasi dan penguncian kesepakatan, lalu membersihkan dua akun uji sementara.
 - `npm run e2e` menguji aplikasi yang sudah berjalan di port 3140 menggunakan Chrome. Ubah `TEST_URL` untuk port berbeda dan `PW_CHANNEL` bila menggunakan kanal peramban lain. Gunakan server lokal terisolasi dan kosongkan kunci layanan eksternal.
 - Untuk skenario akun lokal, jalankan server dengan `PD_TEST_DB=1` dan Playwright dengan `PD_ACCOUNT_TEST=local`. Jika `DATABASE_URL` terisi, pengujian menulis ke PostgreSQL tersebut. Gunakan hanya basis data uji. Jika kosong, server memakai `.panen/test.sqlite`.
-- Pengujian lokal mencakup SQLite, PostgreSQL, dan penerima HTTP internal. Hasil uji dengan model tiruan dan data harga contoh tidak membuktikan konektivitas layanan eksternal. Sebelum lomba, verifikasi Gemini, layanan harga provinsi, Supabase, webhook eksternal dan URL hosting sesuai kebutuhan tim.
+- Pengujian lokal mencakup SQLite, PostgreSQL, dan penerima HTTP internal. Hasil uji dengan model tiruan dan data harga contoh tidak membuktikan konektivitas layanan eksternal. Lihat [hasil uji Vercel](Audit-PRD-PanenDeal.md#uji-vercel) untuk cakupan layanan yang sudah diuji di domain publik.
 - PostgreSQL menyimpan satu baris per kesepakatan dalam `pd_deals`, dengan kunci utama gabungan pemilik dan ID panen. Pemicu menolak pengeditan atau penghapusan panen terkunci dari dokumen petani terdaftar. Perubahan dokumen dan riwayat berhasil atau dibatalkan bersama. SQLite tetap menggunakan dokumen JSON dan validasi pada server. Detail tawaran dan aktivitas masih berupa JSON per akun dan skema Drizzle lengkap belum diterapkan. Fitur penjualan parsial, konfirmasi bilateral dan transfer dana berada di luar versi ini. Belum ada pengukuran dampak lapangan.
 
 ## Lisensi dan atribusi

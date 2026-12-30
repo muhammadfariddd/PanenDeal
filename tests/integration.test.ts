@@ -257,3 +257,79 @@ test("Jawaban tanpa alat dihitung ulang secara lokal", async () => {
   assert.equal(trace.draft?.price, 29000);
   assert.equal(b.logs.length, 0);
 });
+
+test("Pendaftaran Supabase menunggu konfirmasi tanpa sesi, hanya dengan pengalihan dari APP_URL", async (t) => {
+  const before = { ...process.env };
+  const origin = "https://panen-deal.vercel.app";
+  const env = [
+    "SUPABASE_URL",
+    "SUPABASE_PUBLISHABLE_KEY",
+    "PANENDEAL_EDGE_KEY",
+    "APP_URL",
+  ];
+  t.after(() => {
+    for (const k of env) {
+      if (before[k] === undefined) delete process.env[k];
+      else process.env[k] = before[k];
+    }
+  });
+  delete process.env.PANENDEAL_EDGE_KEY;
+  process.env.SUPABASE_URL = "https://auth.example.invalid";
+  process.env.SUPABASE_PUBLISHABLE_KEY = "test-key";
+  process.env.APP_URL = origin + "/";
+  const { POST } = await import("../src/app/api/panen/route");
+  const signup = () =>
+    POST(
+      new Request("https://preview.example.invalid/api/panen", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          host: "preview.example.invalid",
+          "x-forwarded-host": "untrusted.example.invalid",
+        },
+        body: JSON.stringify({
+          action: "register",
+          email: "ayu@example.invalid",
+          password: crypto.randomUUID(),
+          name: "Ayu",
+          city: "Malang",
+          province: "Jawa Timur",
+        }),
+      }),
+    );
+  let redirect: string | null = null;
+  let limited = false;
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    assert.equal(
+      url.origin + url.pathname,
+      "https://auth.example.invalid/auth/v1/signup",
+    );
+    redirect = url.searchParams.get("redirect_to");
+    return limited
+      ? Response.json(
+          {
+            code: "email_address_not_authorized",
+            message: "internal email detail",
+          },
+          { status: 400, headers: { "X-Supabase-Api-Version": "2024-01-01" } },
+        )
+      : Response.json({
+          id: crypto.randomUUID(),
+          email: "ayu@example.invalid",
+          identities: [],
+        });
+  });
+  const pending = await signup();
+  assert.equal(redirect, origin + "/login");
+  assert.equal(pending.status, 202);
+  assert.deepEqual(await pending.json(), { confirmationRequired: true });
+  assert.equal(pending.headers.get("set-cookie"), null);
+  process.env.APP_URL = "http://127.0.0.1:3145";
+  limited = true;
+  const blocked = await signup();
+  assert.equal(redirect, null);
+  assert.equal(blocked.status, 403);
+  assert.match((await blocked.json()).error, /Coba Demo Gratis/);
+  assert.equal(blocked.headers.get("set-cookie"), null);
+});

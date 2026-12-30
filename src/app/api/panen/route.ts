@@ -141,7 +141,7 @@ export async function POST(req: Request) {
       const c = action === "demo" ? undefined : credentials.parse(payload);
       const attempts = "login-" + (req.headers.get("x-real-ip") || "local");
       if (action === "login") limit(attempts, 5);
-      await auth(
+      const result = await auth(
         action,
         c?.email,
         c?.password,
@@ -150,6 +150,11 @@ export async function POST(req: Request) {
         p?.province,
         p?.phone,
       );
+      if (result?.confirmationRequired)
+        return ok(result, {
+          status: 202,
+          headers: { "Cache-Control": "no-store" },
+        });
       if (action === "login") rate.delete(attempts);
       return ok({ ok: true });
     }

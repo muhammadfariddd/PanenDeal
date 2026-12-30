@@ -548,9 +548,23 @@ footer {
 .authGrid > .pande {
   width: 33%;
 }
-.auth form {
+.auth .form {
   width: min(460px, 100%);
   padding: 35px;
+}
+.emailPending > svg {
+  width: 52px;
+  height: 52px;
+  padding: 12px;
+  border-radius: 50%;
+  background: var(--foam);
+  color: var(--green);
+}
+.emailPending strong {
+  overflow-wrap: anywhere;
+}
+.emailPending .link {
+  justify-self: center;
 }
 .form,
 .field,
@@ -898,7 +912,7 @@ textarea {
   .authGrid > .pande {
     display: none;
   }
-  .auth form {
+  .auth .form {
     padding: 23px;
   }
   .auth h1 {

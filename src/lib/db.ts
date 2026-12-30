@@ -139,12 +139,50 @@ export async function auth(
         ? await supa.auth.signUp({
             email,
             password,
-            options: { data: { name, city, province, phone } },
+            options: {
+              data: { name, city, province, phone },
+              // Use only the configured origin. Local previews use the Supabase Site URL.
+              emailRedirectTo: process.env.APP_URL?.startsWith("https://")
+                ? new URL("/login", process.env.APP_URL).href
+                : undefined,
+            },
           })
         : await supa.auth.signInWithPassword({ email, password });
-    if (result.error || !result.data.user) throw invalid();
-    if (!result.data.session)
-      throw new Problem("Periksa email untuk konfirmasi, lalu masuk.");
+    if (result.error) {
+      const { code, status } = result.error;
+      if (status === 429 || code === "over_email_send_rate_limit")
+        throw new Problem(
+          "Batas permintaan tercapai. Coba lagi nanti atau gunakan demo gratis.",
+          429,
+        );
+      if (code === "email_not_confirmed")
+        throw new Problem(
+          "Buka tautan konfirmasi di email terlebih dahulu, lalu masuk kembali.",
+        );
+      if (kind === "register") {
+        if (code === "weak_password")
+          throw new Problem(
+            "Pilih kata sandi yang lebih kuat dan sulit ditebak.",
+          );
+        if (
+          code === "email_address_not_authorized" ||
+          code === "signup_disabled"
+        )
+          throw new Problem(
+            "Pendaftaran masih terbatas. Pilih Coba Demo Gratis untuk mencoba PanenDeal tanpa akun.",
+            403,
+          );
+        throw new Problem(
+          "Pendaftaran belum berhasil. Periksa email atau coba lagi nanti.",
+        );
+      }
+      throw invalid();
+    }
+    if (!result.data.user) throw invalid();
+    if (!result.data.session) {
+      if (kind === "register") return { confirmationRequired: true };
+      throw invalid();
+    }
     id = result.data.user.id;
     const meta = result.data.user.user_metadata;
     const validated = profileSchema.safeParse({
