@@ -111,7 +111,19 @@ export type Market = {
   comparable: boolean;
   fetched?: number;
 };
+export type Decision = {
+  target: number;
+  basis: "target" | "alternative";
+  minimum: number;
+  proposed: number;
+  net: number;
+  margin: number;
+  versusBest?: number;
+  withBuyerTransport?: number;
+  benchmark?: { floor: number; suggested: number };
+};
 export type Pending = {
+  market?: Market;
   id: string;
   kind: "counter" | "lock";
   time: number;
@@ -122,6 +134,7 @@ export type Pending = {
   intro: string;
 };
 export type Trace = {
+  decision?: Decision;
   modelCalls?: number;
   fallbackReason?:
     | "NOT_CONFIGURED"

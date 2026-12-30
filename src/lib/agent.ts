@@ -8,6 +8,7 @@ import {
   rank,
   rp,
   simulate,
+  type Decision,
   termsSchema,
   type Batch,
   type Terms,
@@ -65,7 +66,7 @@ export async function extract(message: string) {
 }
 
 import { producerPrice } from "./bapanas";
-import { period, marketVerdict, priceSource } from "./market";
+import { period, marketVerdict, priceSource, benchmarkGuide } from "./market";
 import type { LanguageModel } from "ai";
 type FallbackReason = NonNullable<Trace["fallbackReason"]>;
 const fallbackNotes: Record<FallbackReason, string> = {
@@ -93,6 +94,43 @@ function failureReason(e: unknown): FallbackReason {
     return "TIMEOUT";
   return "UNAVAILABLE";
 }
+
+// The farmer's target drives the draft. A comparable benchmark is a separate
+// negotiation option and never changes a price already previewed by the farmer.
+export function counterDecision(
+  weight: number,
+  offer: Terms,
+  target: number | undefined,
+  best: number | undefined,
+  waive: boolean,
+  market?: Trace["market"],
+): Decision | undefined {
+  const goal = target ?? best;
+  if (!goal || goal <= 0) return;
+  const terms = waive ? { ...offer, transport: 0 } : offer;
+  const quote = simulate(weight, terms, goal);
+  if (quote.proposed > 1e7) return;
+  const benchmark = benchmarkGuide(
+    market,
+    offer.price,
+    calc(weight, offer).per,
+    calc(weight, terms).fee,
+    weight,
+  );
+  return {
+    ...quote,
+    target: goal,
+    basis: target === undefined ? "alternative" : "target",
+    margin: quote.net - goal,
+    versusBest: best === undefined ? undefined : quote.net - best,
+    withBuyerTransport:
+      terms.transport > 0
+        ? simulate(weight, { ...terms, transport: 0 }, goal).minimum
+        : undefined,
+    benchmark: benchmark ?? undefined,
+  };
+}
+
 export async function analyze(
   user: Workspace,
   b: Batch,
@@ -113,10 +151,7 @@ export async function analyze(
     .slice(0, 5);
   let market: Trace["market"], draft: Trace["draft"];
   let lookup: ReturnType<typeof producerPrice> | undefined;
-  const result =
-    goal && goal > 0
-      ? simulate(b.weight, waive ? { ...o, transport: 0 } : o, goal)
-      : undefined;
+  let decision: Decision | undefined;
   const record = (
     tool: string,
     input: Record<string, unknown>,
@@ -171,21 +206,22 @@ export async function analyze(
               .join(", ")
           : "Belum ada catatan sebelumnya",
       ),
-    simulate_counter: async () =>
-      record(
+    simulate_counter: async () => {
+      decision = counterDecision(b.weight, o, target, best?.net, waive, market);
+      return record(
         "simulate_counter",
         { target: goal, ongkirPengepul: waive },
-        !result
-          ? "Perlu target penerimaan"
-          : result.proposed > 1e7
+        !decision
+          ? goal && goal > 0
             ? "Harga di luar batas"
-            : rp(result.proposed) + "/kg → " + rp(result.net),
-      ),
+            : "Perlu target penerimaan"
+          : rp(decision.proposed) + "/kg → " + rp(decision.net),
+      );
+    },
     create_negotiation_proposal: async () => {
       if (
         !target ||
-        !result ||
-        result.proposed > 1e7 ||
+        !decision ||
         ![
           "calculate_net_income",
           "compare_offers",
@@ -195,7 +231,7 @@ export async function analyze(
       )
         return "Lengkapi perhitungan dahulu";
       draft = {
-        price: result.proposed,
+        price: decision.proposed,
         target,
         waive,
         intro: waive
@@ -213,8 +249,22 @@ export async function analyze(
           "Untuk menerima " +
             rp(target) +
             ", minimal " +
-            rp(result.minimum) +
+            rp(decision.minimum) +
             "/kg.",
+          ...(decision.withBuyerTransport
+            ? [
+                "Jika pengepul menanggung ongkir, batas minimum menjadi " +
+                  rp(decision.withBuyerTransport) +
+                  "/kg.",
+              ]
+            : []),
+          decision.benchmark
+            ? "Acuan sebanding memberi opsi " +
+              rp(decision.benchmark.suggested) +
+              "/kg. Draf mengikuti targetmu."
+            : "Harga " +
+              (market?.region === "Nasional" ? "nasional" : "Bapanas") +
+              " hanya untuk konteks. Usulan dihitung dari target dan syarat tawaran.",
         ],
       };
       return record(
@@ -230,11 +280,12 @@ export async function analyze(
     "compare_offers",
     "get_bapanas_producer_price",
   ];
-  if (result) required.push("simulate_counter");
+  if (goal && goal > 0) required.push("simulate_counter");
   if (target) required.push("create_negotiation_proposal");
   const report = (mode: string, note: string): Trace => ({
     mode,
     note,
+    decision,
     market,
     draft,
     at: start,
@@ -329,6 +380,7 @@ export async function analyze(
     }
     steps.length = 0;
     draft = undefined;
+    decision = undefined;
   }
   for (const name of required) await handlers[name]();
   if (latest.length) await handlers.get_farmer_history();

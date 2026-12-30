@@ -16,6 +16,27 @@
 | §7 • Harga dan validasi | Bobot dua desimal, rupiah bulat, biaya penjualan, target penyama, ambang pasar bersyarat dan pembulatan usulan. | Panel Harga Bapanas memakai cache per provinsi. Selisih terhadap harga awal tampil jika tersedia. Mutu dan biaya per petani tidak tercantum di Panel sehingga data ini tidak menentukan kewajaran harga bersih. |
 | §8–10 • Basis data dan infrastruktur | SQLite lokal dan PostgreSQL, tabel kesepakatan dengan kunci gabungan, pemeriksaan pemilik, revisi atomik, RLS PostgreSQL, metadata dan pemeriksaan layanan. | Penyimpanan profil, tawaran, persetujuan dan jejak agen masih berbasis JSON per akun. Vercel sudah aktif. Belum ada normalisasi penuh Drizzle, kebijakan per tabel berbasis `auth.uid()` atau CSP ketat. Sebagian aksi menggunakan satu rute `/api/panen`. |
 
+## Cakupan Bapanas dan tindak lanjut
+
+Pada 31 Desember 2026 pukul 05.10 WIB, [direktori Panel Harga](https://api-panelhargav2.badanpangan.go.id/api/provinces?search=) memuat 38 provinsi. Sebanyak 25 ditandai sebagai wilayah produsen. Riau dan Sulawesi Barat termasuk di dalamnya, tetapi tidak memiliki observasi valid untuk tujuh komoditas aplikasi pada pengambilan ini. Di 13 provinsi lainnya, aplikasi langsung mencari [harga nasional](https://api-panelhargav2.badanpangan.go.id/api/front/harga-pangan-informasi?level_harga_id=1).
+
+| Komoditas | Provinsi dengan harga lokal | Provinsi yang memakai referensi nasional dalam arsip |
+|---|---:|---:|
+| Cabai merah keriting | 15 | 23 |
+| Cabai rawit merah | 15 | 23 |
+| Gabah kering panen | 18 | 20 |
+| Gabah kering giling di penggilingan | 18 | 20 |
+| Jagung pipilan kering | 17 | 21 |
+| Kedelai biji kering lokal | 3 | 35 |
+| Bawang merah | 13 | 25 |
+| **Jumlah pasangan** | **99** | **167** |
+
+Sebanyak 99 dari 266 pasangan (37,2%) memiliki observasi lokal di 23 provinsi. Angka ini mengukur isi arsip pada tanggal tersebut. Harga harian bisa berubah. Contoh per 30 Desember, cabai merah keriting di [Jawa Timur](https://api-panelhargav2.badanpangan.go.id/api/front/harga-pangan-informasi?province_id=15&level_harga_id=1) Rp40.538/kg, sedangkan nasional Rp59.721/kg. Penggunaan angka nasional sebagai harga lokal akan menghasilkan selisih semu Rp19.183/kg. Harga kabupaten atau kota belum diverifikasi.
+
+1. **Ketepatan rekomendasi.** UI membedakan nasional, provinsi, sumber, dan tanggal. Pande memisahkan harga minimum berdasarkan biaya dan target dari opsi acuan pasar yang benar-benar sebanding. Draf mempertahankan acuan saat dibuat. Uji kuitansi dan draf dengan petani untuk memastikan beda bobot awal, bobot dibayar dan harga per kg dipahami.
+2. **Kesegaran data.** Hasil koneksi langsung dari Vercel belum konsisten. Sinkronisasi manual mengisi cache enam jam. Pantau usia observasi dan cakupan per komoditas sebelum demo. Untuk memperluas data, prioritaskan kedelai dan wilayah kosong. Verifikasi sumber produsen tambahan, satuan, mutu, tanggal, tingkat perdagangan dan izin penggunaan sebelum menyatukan data. Jangan mengganti harga produsen dengan eceran.
+3. **Keandalan aplikasi publik.** Prioritas berikutnya adalah pembatasan kuota lintas instans untuk Gemini dan autentikasi, serta pengujian konfirmasi alamat email dari kotak masuk nyata. Catat hasil pengiriman dan waktu pemulihan saat kuota habis. Uji aksesibilitas, jalur kegagalan webhook dan skenario koneksi lambat sebelum membuka uji lapangan.
+
 ## Hal yang paling penting sebelum lomba
 
 1. **Tampilkan jejak kedua analisis.** Pada uji sintetis, perbandingan berhenti tanpa draf. Tawar balik menghasilkan draf yang menunggu persetujuan. Gunakan port 3140 untuk memperlihatkan mode lokal tanpa kuota.

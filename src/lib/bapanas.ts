@@ -10,6 +10,7 @@ import {
   producerRegions,
   readPriceJSON,
   type Prices,
+  type PanelRegion,
 } from "./panel";
 import snapshot from "./panel-snapshot.json";
 import { query } from "./db";
@@ -36,6 +37,12 @@ export function priceFallback(
       fallback: reason,
     };
   }
+  const national = snapshot.national[b.crop];
+  if (national && national.observed <= dateInput())
+    return {
+      ...panelMarket(national, "Nasional", "archive", snapshot.fetched),
+      fallback: reason,
+    };
   return { ...archive(b.crop), fallback: reason };
 }
 
@@ -70,14 +77,15 @@ async function persist(db: Query, key: string, data: object, ttl = sixHours) {
 
 type PanelResult = { fetched: number; prices: Prices; failed?: boolean };
 const pending = new Map<string, Promise<PanelResult>>();
-async function provincePrices(
-  region: Exclude<Batch["province"], undefined | "">,
+async function fetchAndCache(
+  region: PanelRegion,
+  signal: AbortSignal,
   db: Query,
   fetcher: typeof fetch,
   key: string,
 ): Promise<PanelResult> {
   try {
-    const prices = await fetchPanel(region, fetcher);
+    const prices = await fetchPanel(region, fetcher, producerRegions, signal);
     const record = { fetched: Date.now(), prices };
     await persist(
       db,
@@ -92,22 +100,26 @@ async function provincePrices(
     return record;
   }
 }
-async function panelPrice(b: Batch, db: Query, fetcher: typeof fetch) {
-  const region = b.province || "";
-  if (!region || !producerRegions[region]) return priceFallback(b, "region");
-  // A single response contains all monitored crops. Never include farmer or offer details in this key.
+type Lookup = Market | "unavailable" | "missing" | "stale";
+async function regionPrice(
+  region: PanelRegion,
+  crop: Batch["crop"],
+  db: Query,
+  fetcher: typeof fetch,
+  signal: AbortSignal,
+  cacheOnly = false,
+): Promise<Lookup> {
   const key = panelKey(region);
-  const entry = await cached(db, key);
   function select(
     record: PanelResult,
     source: "live" | "cache",
-  ): Market | undefined {
+  ): Lookup | undefined {
     if (record.failed && Date.now() - record.fetched < retryAfter)
-      return priceFallback(b, "unavailable");
+      return "unavailable";
     if (!record.prices || record.failed) return;
-    const price = record.prices[b.crop];
-    if (!price) return priceFallback(b, "missing");
-    const item = observation.safeParse(price);
+    const value = record.prices[crop];
+    if (!value) return "missing";
+    const item = observation.safeParse(value);
     if (
       item.success &&
       item.data.observed <= dateInput() &&
@@ -115,16 +127,51 @@ async function panelPrice(b: Batch, db: Query, fetcher: typeof fetch) {
     )
       return panelMarket(item.data, region, source, record.fetched);
   }
+  const entry = await cached(db, key);
   const hit = entry && select(entry, "cache");
   if (hit) return hit;
+  if (signal.aborted || cacheOnly) return "unavailable";
   let task = pending.get(key);
   if (!task) {
-    task = provincePrices(region, db, fetcher, key).finally(() =>
+    task = fetchAndCache(region, signal, db, fetcher, key).finally(() =>
       pending.delete(key),
     );
     pending.set(key, task);
   }
-  return select(await task, "live") ?? priceFallback(b, "stale");
+  return select(await task, "live") ?? "stale";
+}
+
+async function panelPrice(
+  b: Batch,
+  db: Query,
+  fetcher: typeof fetch,
+): Promise<Market> {
+  const region = b.province;
+  const signal = AbortSignal.timeout(4000);
+  let reason: NonNullable<Market["fallback"]> = region ? "region" : "province";
+  if (region && producerRegions[region]) {
+    const local = await regionPrice(region, b.crop, db, fetcher, signal);
+    if (typeof local !== "string") return local;
+    reason = local;
+  }
+  // A recent local archive is more specific. If the panel is unreachable,
+  // don't spend another network timeout trying the same host.
+  const backup = priceFallback(b, reason);
+  if (
+    backup.region === region &&
+    backup.observed >= dateInput(Date.now() - 2 * 86400000)
+  )
+    return backup;
+  const national = await regionPrice(
+    "Nasional",
+    b.crop,
+    db,
+    fetcher,
+    signal,
+    reason === "unavailable",
+  );
+  if (typeof national !== "string") return { ...national, fallback: reason };
+  return backup;
 }
 
 export async function producerPrice(
@@ -133,9 +180,10 @@ export async function producerPrice(
   fetcher = fetch,
   url = priceProvider(),
 ): Promise<Market> {
-  if (!b.province) return priceFallback(b, "province");
-  if (!url || url === "archive") return priceFallback(b, "offline");
   if (url === "panel") return panelPrice(b, db, fetcher);
+  if (!b.province) return priceFallback(b, "province");
+  if (!url || url === "archive")
+    return priceFallback(b, producerRegions[b.province] ? "offline" : "region");
   // Backwards-compatible, administrator-configured normalized feed.
   try {
     const endpoint = new URL(url);

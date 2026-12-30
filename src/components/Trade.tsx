@@ -565,10 +565,11 @@ export function Negotiation({
       "Terima kasih atas tawarannya. Apakah harga berikut bisa disepakati?",
   );
   const proposed = { ...o, price: n, transport: draftWaive ? 0 : o.transport };
+  const net = valid ? calc(b.weight, proposed).net : 0;
   const body = messageBody(text, b, proposed);
   const last = b.logs.find((l) => l.delivery && l.name === o.name);
   const guide = benchmarkGuide(
-    o.trace?.market,
+    p?.market ?? o.trace?.market,
     o.price,
     c.per,
     c.fee - (draftWaive ? o.transport : 0),
@@ -713,14 +714,23 @@ export function Negotiation({
           ) : null}
           {valid && (
             <div>
-              Estimasi bersih <b>{rp(calc(b.weight, proposed).net)}</b>
+              Estimasi bersih <b>{rp(net)}</b>
               <p className="sub">
-                Selisih dari tawaran saat ini{" "}
-                {rp(calc(b.weight, proposed).net - c.net)}
-                {p?.target && calc(b.weight, proposed).net < p.target
-                  ? " · Di bawah target Anda"
-                  : ""}
+                Selisih dari tawaran saat ini {rp(net - c.net)}
               </p>
+              {p?.target && (
+                <p
+                  className={net < p.target ? "targetGap short" : "targetGap"}
+                  role="status"
+                >
+                  {net === p.target
+                    ? "Tepat sesuai target"
+                    : net < p.target
+                      ? "Kurang " + rp(p.target - net) + " dari target"
+                      : "Lebih " + rp(net - p.target) + " dari target"}{" "}
+                  {rp(p.target)}
+                </p>
+              )}
             </div>
           )}
           <label>
@@ -750,7 +760,7 @@ export function Negotiation({
             disabled={
               !valid ||
               !text.trim() ||
-              calc(b.weight, proposed).net <= 0 ||
+              net <= 0 ||
               (external && data.hook !== services.webhook?.key)
             }
           >

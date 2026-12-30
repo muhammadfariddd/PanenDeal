@@ -3,46 +3,55 @@ import {
   type Batch,
   type Market,
   crops,
+  provinces,
   dateInput,
   priceSchema,
 } from "./domain";
 
-// Internal Panel Harga IDs, not the BPS province codes. Only provinces marked
-// is_produsen=y at https://api-panelhargav2.badanpangan.go.id/api/provinces?search=
+import snapshot from "./panel-snapshot.json";
+// Internal Panel Harga identifiers differ from BPS province codes.
 export type Province = Exclude<Batch["province"], undefined | "">;
+export type PanelRegion = Province | "Nasional";
 export const priceTTL = 6 * 60 * 60 * 1000;
-export function panelKey(region: Province) {
+export function panelKey(region: PanelRegion) {
+  if (region === "Nasional") return "panel:v1:national";
   const id = producerRegions[region];
   if (!id) throw Error("Wilayah tidak terpantau");
   return "panel:v1:" + id;
 }
-export const producerRegions: Partial<Record<Province, number>> = {
-  Aceh: 1,
-  "Sumatera Utara": 2,
-  "Sumatera Barat": 3,
-  Riau: 4,
-  Jambi: 5,
-  "Sumatera Selatan": 6,
-  Bengkulu: 7,
-  Lampung: 8,
-  "Jawa Barat": 12,
-  "Jawa Tengah": 13,
-  "DI Yogyakarta": 14,
-  "Jawa Timur": 15,
-  Banten: 16,
-  Bali: 17,
-  "Nusa Tenggara Barat": 18,
-  "Nusa Tenggara Timur": 19,
-  "Kalimantan Barat": 20,
-  "Kalimantan Tengah": 21,
-  "Kalimantan Selatan": 22,
-  "Sulawesi Utara": 25,
-  "Sulawesi Tengah": 26,
-  "Sulawesi Selatan": 27,
-  "Sulawesi Tenggara": 28,
-  Gorontalo: 29,
-  "Sulawesi Barat": 30,
-};
+export const producerRegions: Partial<Record<Province, number>> =
+  snapshot.producers;
+export const directoryURL =
+  "https://api-panelhargav2.badanpangan.go.id/api/provinces?search=";
+function canonical(name: string) {
+  return name === "D.I Yogyakarta" ? "DI Yogyakarta" : name;
+}
+export function parseDirectory(payload: unknown) {
+  const { data } = z
+    .object({
+      status: z.literal("success"),
+      data: z
+        .array(
+          z.object({
+            id: z.number().int().positive(),
+            nama: z.string(),
+            is_produsen: z.enum(["y", "n"]),
+          }),
+        )
+        .length(provinces.length),
+    })
+    .parse(payload);
+  if (new Set(data.map((p) => p.id)).size !== provinces.length)
+    throw Error("Kode wilayah ganda");
+  const directory: Partial<Record<Province, number>> = {};
+  for (const region of provinces) {
+    const entry = data.find((p) => canonical(p.nama) === region);
+    if (!entry)
+      throw Error("Nama provinsi tidak cocok dengan daftar wilayah PanenDeal");
+    if (entry.is_produsen === "y") directory[region] = entry.id;
+  }
+  return directory;
+}
 export const panelURL =
   "https://api-panelhargav2.badanpangan.go.id/api/front/harga-pangan-informasi";
 const identities: Record<Batch["crop"], [number, string]> = {
@@ -103,8 +112,7 @@ export function parsePanel(
     data,
     request_data: [info],
   } = panelResponse.parse(payload);
-  const region =
-    info.nasional === "D.I Yogyakarta" ? "DI Yogyakarta" : info.nasional;
+  const region = canonical(info.nasional);
   if (region !== province) throw Error("Wilayah Panel Harga tidak sesuai");
   const today = panelDate(info.today);
   const yesterday = panelDate(info.yesterday);
@@ -163,17 +171,21 @@ export async function readPriceJSON(response: Response): Promise<unknown> {
 }
 
 export async function fetchPanel(
-  region: Province,
+  region: PanelRegion,
   fetcher = fetch,
+  directory = producerRegions,
+  signal = AbortSignal.timeout(4000),
 ): Promise<Prices> {
-  const id = producerRegions[region];
-  if (!id) throw Error("Wilayah tidak terpantau");
   const url = new URL(panelURL);
-  url.searchParams.set("province_id", String(id));
+  if (region !== "Nasional") {
+    const id = directory[region];
+    if (!id) throw Error("Wilayah tidak terpantau");
+    url.searchParams.set("province_id", String(id));
+  }
   url.searchParams.set("level_harga_id", "1");
   const response = await fetcher(url, {
     headers: { Accept: "application/json" },
-    signal: AbortSignal.timeout(4000),
+    signal,
     cache: "no-store",
     redirect: "error",
   });

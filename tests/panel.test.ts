@@ -1,9 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { seed, dateInput, crops } from "../src/lib/domain";
+import { seed, dateInput, crops, provinces } from "../src/lib/domain";
 import { producerPrice, priceFallback } from "../src/lib/bapanas";
 import {
   parsePanel,
+  parseDirectory,
+  panelKey,
+  type Prices,
   panelURL,
   readPriceJSON,
   producerRegions,
@@ -170,7 +173,7 @@ test("Kegagalan jaringan dan daerah tanpa observasi ditangani tanpa harga karang
     (await producerPrice(batch, db, fail, "archive")).source,
     "archive",
   );
-  assert.equal(calls, 1);
+  assert.equal(calls, 3);
   const noCrop = await producerPrice(
     batch,
     db,
@@ -248,4 +251,95 @@ test("Sinkronisasi cache hanya menyimpan harga positif, memeriksa hasil dan memp
     ),
   );
   assert.equal(writes, 1);
+});
+test("Direktori provinsi cocok satu per satu, termasuk nama dan kode DI Yogyakarta", () => {
+  const data = provinces.map((name, i) => ({
+    nama: name === "DI Yogyakarta" ? "D.I Yogyakarta" : name,
+    id: i + 1,
+    is_produsen: name === "DKI Jakarta" ? "n" : "y",
+  }));
+  const parse = (rows: typeof data) =>
+    parseDirectory({ status: "success", data: rows });
+  assert.equal(
+    parse(data)["DI Yogyakarta"],
+    provinces.indexOf("DI Yogyakarta") + 1,
+  );
+  assert.equal(parse(data)["DKI Jakarta"], undefined);
+  assert.throws(() => parse(data.slice(1)));
+  assert.throws(() =>
+    parse([{ ...data[0], id: data[1].id }, ...data.slice(1)]),
+  );
+  assert.throws(() =>
+    parse([{ ...data[0], nama: "Tidak dikenal" }, ...data.slice(1)]),
+  );
+});
+test("Arsip mencakup 38 × 7 tanpa mengarang harga lokal", () => {
+  const local: Record<string, Prices> = snapshot.regions;
+  let checked = 0;
+  for (const province of provinces)
+    for (const crop of crops) {
+      const price = priceFallback({ ...batch, province, crop }, "offline");
+      const item = local[province]?.[crop];
+      if (item && item.observed <= iso) {
+        assert.equal(price.region, province);
+        assert.equal(price.price, item.price);
+      } else {
+        assert.equal(price.region, "Nasional");
+        const ref = snapshot.national[crop];
+        assert.ok(ref.price > 0 && ref.observed <= dateInput(snapshot.fetched));
+        if (ref.observed <= iso) assert.equal(price.price, ref.price);
+      }
+      assert.equal(price.comparable, false);
+      assert.equal(marketVerdict(price, 10000), null);
+      checked++;
+    }
+  assert.equal(checked, 266);
+});
+test("Nasional memakai permintaan dan cache terpisah, termasuk saat wilayah produsen kosong", async () => {
+  const store = new Map<string, string>();
+  const db = async (sql: string, ...args: (string | number)[]) => {
+    const key = String(args[0]);
+    if (sql.startsWith("insert")) {
+      store.set(key, String(args[1]));
+      return [];
+    }
+    return store.has(key) ? [{ content: store.get(key)! }] : [];
+  };
+  const urls: string[] = [];
+  const fetcher: typeof fetch = async (url) => {
+    urls.push(String(url));
+    const local = String(url).includes("province_id=");
+    return Response.json({
+      ...payload,
+      request_data: [{ ...request, nasional: local ? "Riau" : "Nasional" }],
+      data: local ? [] : [chili],
+    });
+  };
+  const first = await producerPrice(
+    { ...batch, province: "DKI Jakarta" },
+    db,
+    fetcher,
+    "panel",
+  );
+  assert.equal(first.region, "Nasional");
+  assert.equal(first.source, "live");
+  assert.equal(first.fallback, "region");
+  assert.equal(
+    marketVerdict({ ...first, provider: undefined, comparable: true }, 25000),
+    null,
+  );
+  assert.equal(urls[0], panelURL + "?level_harga_id=1");
+  assert.ok(store.has(panelKey("Nasional")));
+  const second = await producerPrice(
+    { ...batch, province: "Riau" },
+    db,
+    fetcher,
+    "panel",
+  );
+  assert.equal(second.fallback, "missing");
+  assert.equal(second.source, "cache");
+  assert.equal(second.region, "Nasional");
+  assert.ok(store.has(panelKey("Riau")));
+  assert.equal(urls.length, 2);
+  assert.throws(() => parsePanel(payload, "Nasional"));
 });

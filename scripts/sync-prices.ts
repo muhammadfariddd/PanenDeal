@@ -7,18 +7,24 @@ import {
   priceTTL,
   producerRegions,
   observation,
-  type Province,
+  type PanelRegion,
 } from "../src/lib/panel";
 import { edgeQuery, serverSettings } from "../src/lib/edge.mjs";
 import { statements } from "../src/lib/statements.mjs";
 
 export async function syncRegion(
-  region: Province,
+  region: PanelRegion,
   db = edgeQuery,
   fetcher = fetch,
 ) {
   const key = panelKey(region);
-  const prices = await fetchPanel(region, fetcher);
+  const prices = await fetchPanel(region, fetcher).catch(async (error) => {
+    // Retry a transient connection failure once, before any database writes.
+    if (!(error instanceof TypeError) && error?.name !== "TimeoutError")
+      throw error;
+    await pause(1200);
+    return fetchPanel(region, fetcher);
+  });
   const count = Object.keys(prices).length;
   if (!count) return "Tidak ada observasi valid";
   const fetched = Date.now();
@@ -49,9 +55,11 @@ export async function syncRegion(
 async function main() {
   serverSettings();
   const selected = new Set(process.argv.slice(2));
-  const regions = provinces.filter(
-    (p) => producerRegions[p] && (!selected.size || selected.has(p)),
-  );
+  const targets: PanelRegion[] = [
+    "Nasional",
+    ...provinces.filter((p) => producerRegions[p]),
+  ];
+  const regions = targets.filter((p) => !selected.size || selected.has(p));
   if (selected.size && selected.size !== regions.length)
     throw Error("Wilayah tidak didukung");
   for (const [i, region] of regions.entries()) {

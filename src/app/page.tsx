@@ -70,7 +70,7 @@ const faq = [
   ],
   [
     "Apakah harga di sini berasal dari Bapanas?",
-    "Pande memeriksa harga produsen sesuai komoditas dan provinsi. Jika harga harian belum tersedia, Pande menampilkan arsip provinsi atau nasional beserta tanggalnya. Peringkat dihitung dari tawaranmu sendiri.",
+    "Pande memeriksa API Panel Harga Bapanas. Buka Cakupan arsip Bapanas untuk melihat 7 komoditas di 38 provinsi. Jika data provinsi kosong, harga nasional ditandai terpisah. Periksa tanggal dan sumber harga. Peringkat dihitung dari tawaranmu sendiri.",
   ],
   [
     "Apakah Pande bisa mengirim pesan tanpa izin?",

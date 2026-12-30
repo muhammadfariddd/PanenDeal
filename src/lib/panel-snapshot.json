@@ -1,5 +1,62 @@
 {
-  "fetched": 1798654338883,
+  "fetched": 1798668630445,
+  "producers": {
+    "Aceh": 1,
+    "Sumatera Utara": 2,
+    "Sumatera Barat": 3,
+    "Riau": 4,
+    "Jambi": 5,
+    "Sumatera Selatan": 6,
+    "Bengkulu": 7,
+    "Lampung": 8,
+    "Jawa Barat": 12,
+    "Banten": 16,
+    "Jawa Tengah": 13,
+    "DI Yogyakarta": 14,
+    "Jawa Timur": 15,
+    "Bali": 17,
+    "Nusa Tenggara Barat": 18,
+    "Nusa Tenggara Timur": 19,
+    "Kalimantan Barat": 20,
+    "Kalimantan Tengah": 21,
+    "Kalimantan Selatan": 22,
+    "Sulawesi Utara": 25,
+    "Gorontalo": 29,
+    "Sulawesi Tengah": 26,
+    "Sulawesi Barat": 30,
+    "Sulawesi Selatan": 27,
+    "Sulawesi Tenggara": 28
+  },
+  "national": {
+    "Cabai Merah Keriting": {
+      "observed": "2026-12-30",
+      "price": 59721
+    },
+    "Cabai Rawit Merah": {
+      "observed": "2026-12-30",
+      "price": 60758
+    },
+    "Gabah Kering Panen": {
+      "observed": "2026-12-30",
+      "price": 7431
+    },
+    "Gabah Kering Giling": {
+      "observed": "2026-12-30",
+      "price": 8732
+    },
+    "Jagung Pipilan Kering": {
+      "observed": "2026-12-31",
+      "price": 5550
+    },
+    "Kedelai Biji Kering": {
+      "observed": "2026-12-30",
+      "price": 10867
+    },
+    "Bawang Merah": {
+      "observed": "2026-12-30",
+      "price": 24048
+    }
+  },
   "regions": {
     "Aceh": {
       "Cabai Merah Keriting": {
@@ -407,8 +464,8 @@
         "price": 91667
       },
       "Jagung Pipilan Kering": {
-        "observed": "2026-12-30",
-        "price": 6076
+        "observed": "2026-12-31",
+        "price": 5550
       }
     },
     "Sulawesi Selatan": {

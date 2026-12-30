@@ -55,6 +55,10 @@ for (const width of [1366, 390]) {
     await btn(page, "Siapkan tawar balik").click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await capture("draft");
+    const gap = page.getByRole("dialog").locator(".targetGap");
+    await expect(gap).toContainText("Lebih Rp210.000 dari target");
+    await page.getByLabel("Harga tawar balik (Rp/kg)").fill("28000");
+    await expect(gap).toContainText("Kurang Rp930.000 dari target");
     await page.getByLabel("Harga tawar balik (Rp/kg)").fill("29100");
     await page
       .getByLabel("Pesan pembuka")
@@ -253,6 +257,8 @@ test("Persetujuan menjadi usang saat biaya berubah dan pengiriman ganda ditolak"
     });
   const d = await (await run("analyze", 0, { target: 32400000 })).json();
   const first = d.data.batches[0].offers[0];
+  expect(first.pending.market).toEqual(first.trace.market);
+  expect(first.trace.decision.withBuyerTransport).toBe(28509);
   const terms = { ...first, transport: 0 };
   const msg = {
     price: 29000,

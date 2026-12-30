@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MockLanguageModelV4 } from "ai/test";
-import { analyze, extract } from "../src/lib/agent";
+import { analyze, extract, counterDecision } from "../src/lib/agent";
 import { seed, dateInput } from "../src/lib/domain";
 import { producerPrice } from "../src/lib/bapanas";
 import {
@@ -147,6 +147,9 @@ test("Orkestrasi AI SDK dengan model uji memanggil alat dan berhenti pada propos
   );
   assert.match(trace.note, /Tinjau usulan/);
   assert.equal(trace.draft?.price, 29000);
+  assert.equal(trace.decision?.margin, 210000);
+  assert.equal(trace.decision?.benchmark, undefined);
+  assert.ok(trace.draft?.reasons.some((r) => r.includes("nasional")));
   assert.equal(b.deal, undefined);
   assert.equal(b.logs.length, 0);
   assert.equal(model.doGenerateCalls.length, 5);
@@ -332,4 +335,31 @@ test("Pendaftaran Supabase menunggu konfirmasi tanpa sesi, hanya dengan pengalih
   assert.equal(blocked.status, 403);
   assert.match((await blocked.json()).error, /Coba Demo Gratis/);
   assert.equal(blocked.headers.get("set-cookie"), null);
+});
+test("Pande memisahkan target, ongkir dan acuan tanpa mengubah harga pratinjau", () => {
+  const current = validatePrice(feed, b);
+  const d = counterDecision(b.weight, o, 32400000, 32400000, false, current);
+  assert.equal(d?.minimum, 28816);
+  assert.equal(d?.proposed, 29000);
+  assert.equal(d?.net, 32610000);
+  assert.equal(d?.withBuyerTransport, 28509);
+  assert.equal(d?.versusBest, 210000);
+  assert.equal(d?.benchmark?.suggested, 32000);
+  const next = counterDecision(
+    b.weight,
+    o,
+    undefined,
+    32400000,
+    true,
+    archive(b.crop),
+  );
+  assert.equal(next?.basis, "alternative");
+  assert.equal(next?.minimum, d?.withBuyerTransport);
+  assert.equal(next?.withBuyerTransport, undefined);
+  assert.equal(next?.benchmark, undefined);
+  assert.equal(
+    counterDecision(b.weight, o, undefined, undefined, false),
+    undefined,
+  );
+  assert.equal(counterDecision(b.weight, o, 1e13, undefined, false), undefined);
 });

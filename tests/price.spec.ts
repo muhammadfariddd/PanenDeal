@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { rp, type Market } from "../src/lib/domain";
+import { rp, dateInput, type Market } from "../src/lib/domain";
 import { period } from "../src/lib/market";
 
 const mode = process.env.PD_PRICE_TEST;
@@ -65,6 +65,27 @@ test("Acuan Bapanas hanya untuk panen milik sesi, tanpa Gemini", async ({
       ),
     ).toBe(true);
     await card.screenshot({ path: info.outputPath("price-360.png") });
+    const coverage = card.locator(".coverage");
+    await coverage.locator("summary").click();
+    const region = coverage.getByLabel("Lihat wilayah");
+    await expect(region.locator("option")).toHaveCount(38);
+    await expect(region).toHaveValue("Jawa Timur");
+    await region.selectOption("DKI Jakarta");
+    await expect(coverage.locator("li")).toHaveCount(7);
+    await expect(
+      coverage.locator("li").filter({ hasText: "Nasional ·" }),
+    ).toHaveCount(7);
+    await expect(coverage).toContainText("0 dari 7");
+    await expect(card.locator(":scope > small").first()).toContainText(
+      "Jawa Timur",
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await coverage.screenshot({ path: info.outputPath("coverage-360.png") });
+    await coverage.locator("summary").click();
     const [again] = await Promise.all([
       page.waitForResponse((r) => r.url() === site + path),
       card.getByRole("button", { name: "Cek ulang" }).click(),
@@ -80,6 +101,36 @@ test("Acuan Bapanas hanya untuk panen milik sesi, tanpa Gemini", async ({
     await page.setViewportSize({ width: 1366, height: 900 });
     await card.screenshot({ path: info.outputPath("price-1366.png") });
     await expect(page.getByText("Bu Sari unggul Rp930.000")).toBeVisible();
+    const created = await page.request.post(api, {
+      data: {
+        action: "create",
+        revision: 0,
+        crop: "Cabai Merah Keriting",
+        weight: 1200,
+        date: dateInput(),
+        grade: "",
+        city: "Jakarta",
+        province: "DKI Jakarta",
+      },
+    });
+    expect(created.ok()).toBe(true);
+    const { focus } = await created.json();
+    const national = (
+      await (await page.request.get(api + "?view=price&batch=" + focus)).json()
+    ).market;
+    console.log(
+      "Panen DKI Jakarta",
+      national.source,
+      national.region,
+      national.observed,
+      national.price,
+    );
+    expect(national).toMatchObject({
+      region: "Nasional",
+      comparable: false,
+      fallback: "region",
+    });
+    expect(national.price).toBeGreaterThan(0);
   } finally {
     await page.request.post(api, { data: { action: "logout" } });
     expect((await page.request.get(path)).status()).toBe(401);

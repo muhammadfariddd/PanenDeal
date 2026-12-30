@@ -330,6 +330,7 @@ export async function POST(req: Request) {
             );
           updated.pending = {
             ...trace.draft,
+            market: trace.market,
             id: crypto.randomUUID(),
             time: Date.now(),
             kind: "counter",
@@ -446,7 +447,7 @@ export async function POST(req: Request) {
             message: body,
             before: termsSchema.parse(offer),
             snapshot: termsSchema.parse(proposed),
-            market: offer.trace?.market,
+            market: pending.market ?? offer.trace?.market,
           });
           log.delivery = envelope(data, batch, log);
           batch.logs.unshift(log);

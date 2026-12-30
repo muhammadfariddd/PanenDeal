@@ -30,6 +30,7 @@ import {
 } from "@/lib/market";
 import { useFarm } from "./App";
 import { request } from "./shared";
+import { Coverage } from "./Coverage";
 
 export function Province({ value }: { value?: string }) {
   return (
@@ -93,7 +94,10 @@ export function PriceCard({ b, o }: { b: Batch; o: Offer }) {
   const daily = m.source !== "archive";
   const diff = o.price - m.price;
   const showGap =
-    daily && m.provider === "panel" && b.crop !== "Gabah Kering Giling";
+    daily &&
+    m.provider === "panel" &&
+    m.region === b.province &&
+    b.crop !== "Gabah Kering Giling";
 
   const c = calc(b.weight, o),
     verdict = marketVerdict(m, c.per);
@@ -131,6 +135,7 @@ export function PriceCard({ b, o }: { b: Batch; o: Offer }) {
       )}
       <small>
         {m.region} · {period(m)}
+        {m.region === "Nasional" && b.province && " · Panen di " + b.province}
         {b.crop === "Kedelai Biji Kering" && m.provider === "panel"
           ? " · Kedelai lokal"
           : ""}
@@ -155,6 +160,7 @@ export function PriceCard({ b, o }: { b: Batch; o: Offer }) {
       ) : (
         <p>{priceNote(m)} Peringkat hanya memakai tawaran panen ini.</p>
       )}
+      {!b.deal && <Coverage key={b.id + b.province} initial={b.province} />}
       {!b.deal && (
         <div className="bar priceCheck">
           <small role="status">
@@ -194,8 +200,52 @@ const names: Record<string, string> = {
   get_farmer_history: "Lihat transaksi sebelumnya",
 };
 export function TraceCard({ trace }: { trace: Trace }) {
+  const d = trace.decision;
   return (
     <div className="audit">
+      {d && (
+        <div className="decision">
+          <b>
+            {d.basis === "target"
+              ? "Target bersih"
+              : "Menyamai tawaran terbaik lainnya"}{" "}
+            · {rp(d.target)}
+          </b>
+          <p>
+            Minimal {rp(d.minimum)}/kg. Dengan harga usulan, hasil bersih{" "}
+            {d.margin === 0
+              ? "tepat sesuai target"
+              : rp(d.margin) + " di atas target"}
+            .
+          </p>
+          {d.basis === "target" &&
+            d.versusBest !== undefined &&
+            d.target !== d.net - d.versusBest && (
+              <p>
+                {d.versusBest === 0
+                  ? "Setara dengan"
+                  : rp(Math.abs(d.versusBest)) +
+                    (d.versusBest < 0 ? " di bawah" : " di atas")}{" "}
+                tawaran terbaik lainnya.
+              </p>
+            )}
+          {d.withBuyerTransport && (
+            <p>
+              Jika pengepul menanggung ongkir, batasnya turun menjadi{" "}
+              {rp(d.withBuyerTransport)}/kg.
+            </p>
+          )}
+          <small>
+            {d.benchmark
+              ? "Opsi berdasarkan acuan sebanding " +
+                rp(d.benchmark.suggested) +
+                "/kg."
+              : "Target dan biaya menentukan usulan. Harga " +
+                (trace.market?.region === "Nasional" ? "nasional" : "Bapanas") +
+                " hanya untuk konteks."}
+          </small>
+        </div>
+      )}
       {trace.steps.map((s, i) => (
         <div className="progressItem" key={i}>
           <CheckCircle2 />
@@ -232,6 +282,7 @@ export function TraceCard({ trace }: { trace: Trace }) {
               panggilan_model: trace.modelCalls,
               alasan_lokal: trace.fallbackReason,
               durasi_ms: trace.ms,
+              dasar_usulan: trace.decision,
               alat: trace.steps,
               acuan: trace.market,
             },

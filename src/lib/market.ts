@@ -72,6 +72,7 @@ export function validatePrice(
 export function marketVerdict(m: Market, per: number) {
   if (
     !m.comparable ||
+    m.region === "Nasional" ||
     m.source === "archive" ||
     m.provider === "panel" ||
     m.observed > dateInput() ||
@@ -125,10 +126,12 @@ export const priceSource = (m: Market) =>
       : "Arsip · " + m.region
     : m.source === "cache"
       ? "Tersimpan · " + m.region
-      : "Data provinsi · " + m.region;
+      : m.region === "Nasional"
+        ? "Data nasional"
+        : "Data provinsi · " + m.region;
 
 export function priceNote(m: Market) {
-  if (m.source === "archive") {
+  if (m.source === "archive" || m.region === "Nasional") {
     const reason = {
       province: "Provinsi belum dipilih.",
       region: "Provinsi ini belum dipantau di tingkat produsen.",
@@ -137,6 +140,12 @@ export function priceNote(m: Market) {
       offline: "Mode arsip aktif.",
       stale: "Acuan harian sudah lewat.",
     }[m.fallback ?? "missing"];
+    if (m.region === "Nasional")
+      return (
+        reason +
+        (m.source === "archive" ? " Arsip nasional" : " Harga nasional") +
+        " hanya untuk gambaran umum."
+      );
     return reason + " Data ini hanya untuk referensi historis.";
   }
   if (m.provider === "panel")
