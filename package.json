@@ -1,0 +1,49 @@
+{
+  "name": "panendeal",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack -H 127.0.0.1 -p 3140",
+    "build": "next build --webpack",
+    "start": "next start -p 3140",
+    "test": "tsx --test tests/domain.test.ts tests/integration.test.ts tests/plan.test.mjs tests/storage.test.mjs tests/edge.test.mjs",
+    "check": "tsc --noEmit",
+    "test:postgres": "tsx --test tests/postgres.test.ts",
+    "demo:check": "tsx scripts/pande-check.ts",
+    "cloud:plan": "node --env-file-if-exists=.env.local scripts/plan.mjs",
+    "cloud:gemini": "node --env-file-if-exists=.env.local --import tsx scripts/pande-check.ts --gemini",
+    "cloud:check": "node --env-file-if-exists=.env.local scripts/cloud.mjs",
+    "cloud:storage": "node --env-file-if-exists=.env.local scripts/cloud.mjs --create-private-bucket",
+    "preview:start": "node scripts/profile.mjs start",
+    "preview:check": "node scripts/profile.mjs check",
+    "preview:plan": "node scripts/profile.mjs plan",
+    "preview:gemini": "node scripts/profile.mjs gemini",
+    "e2e": "playwright test"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^4.0.150",
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
+    "@supabase/supabase-js": "^2.121.0",
+    "ai": "^7.1.23",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "pdf-lib": "^1.17.1",
+    "postgres": "^4.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3"
+  }
+}

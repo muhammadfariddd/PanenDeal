@@ -1,0 +1,162 @@
+# PanenDeal
+
+Aplikasi web untuk petani yang ingin membandingkan tawaran pembelian seluruh stok panen, mencoba syarat negosiasi, dan mencatat hasil kesepakatan. Pande mendampingi pengguna dari pengisian biaya sampai penerbitan nota.
+
+## Mulai di komputer lokal
+
+Gunakan Node.js 22.14+ dengan dukungan `node:sqlite`, npm, dan peramban modern. Pengembangan awal diuji di Windows dengan Node.js 22.14 dan Chrome. Dari direktori berisi `package.json`, jalankan perintah berikut.
+
+```sh
+npm ci
+npm run dev
+```
+
+Buka [PanenDeal di port 3140](http://127.0.0.1:3140). Bila dependensi sudah terpasang, cukup jalankan `npm run dev`. Di PowerShell dengan pembatasan skrip, gunakan `npm.cmd` sebagai pengganti `npm`.
+
+Pilih **Coba Demo Gratis**. Kredensial tidak diperlukan. Setiap sesi demo mendapat data sintetis sendiri dan berlaku hingga 24 jam atau sampai keluar. Untuk kembali ke kondisi awal, buka **Pengaturan → Atur ulang demo**. Untuk catatan yang bisa diakses kembali, masuk melalui **Masuk → Daftar gratis**. Tampilan beranda aplikasi ada di `/dashboard`.
+
+## Verifikasi Gemini dan Supabase
+
+[Buka laporan uji Gemini di peramban](Bukti-Uji-Gemini.html) untuk membandingkan jejak dua skenario dari Chrome. Laporan memuat data sintetis dan tangkapan layar hasil uji. Model `gemini-3.5-flash-lite` memanggil empat alat dalam dua permintaan untuk perbandingan. Saat petani meminta tawar balik, lima alat dipanggil dalam tiga permintaan. Draf Rp29.000/kg muncul di halaman persetujuan dan pengujian berhenti sebelum mengirim pesan.
+
+Untuk mengulang uji antarmuka di Windows, pastikan proyek masih menggunakan Free tier dan punya kuota. Jalankan pratinjau dengan Gemini, Supabase dan arsip harga nasional di port 3145. Dari terminal PowerShell terpisah, jalankan perintah ini. Pengujian menghubungi Google dan Supabase. Jangan menjalankan seluruh rangkaian transaksi biasa terhadap server berkunci karena setiap analisis dapat memakan kuota.
+
+```powershell
+$env:PD_GEMINI_TEST = 'free-confirmed'
+try {
+  npm.cmd run e2e -- tests/gemini.spec.ts --retries=0 --output test-results/agent-live
+} finally {
+  Remove-Item Env:PD_GEMINI_TEST
+}
+```
+
+Berkas `jejak-gemini.json` beserta tiga tangkapan layar tersimpan dalam subfolder hasil uji. Pengujian gagal bila kalkulator lokal mengambil alih. Sesi demo uji dikeluarkan setelah pengecekan. Laporan HTML adalah salinan hasil uji terdahulu. Untuk membuat ulang laporan, jalankan `node scripts/gemini-report.mjs "path-ke-subfolder"` dari direktori proyek dengan jalur folder hasil uji yang memuat JSON dan ketiga PNG. Perintah ini memperbarui `Bukti-Uji-Gemini.html` tanpa permintaan ke model.
+
+## Pratinjau Supabase yang sudah terhubung
+
+Di komputer yang sudah dikonfigurasi, klik dua kali **Mulai-PanenDeal.cmd** atau buka [pratinjau di port 3145](http://127.0.0.1:3145/) jika prosesnya masih berjalan. Gunakan data fiktif. Seluruh data pratinjau, termasuk sesi demo, disimpan di Supabase Singapura. Port 3140 dan 3145 memiliki cookie berbeda. SQLite lokal tetap terpisah.
+
+| Perintah PowerShell | Fungsi |
+|---|---|
+| `npm.cmd run preview:plan` | Memeriksa profil Windows tanpa jaringan atau pencetakan nilai kunci. |
+| `npm.cmd run preview:check` | Memeriksa PostgreSQL, ketersediaan login email dan konfigurasi bucket privat melalui jaringan. |
+| `npm.cmd run build` lalu `npm.cmd run preview:start` | Membangun aplikasi dan menyalakan server lokal pada 127.0.0.1 port 3145. Hentikan pratinjau lama sebelum membangun ulang. |
+| `npm.cmd run preview:gemini` | Opsional. Periksa status Free tier dan model yang dipilih terlebih dahulu. Menggunakan kuota untuk dua skenario sintetis. |
+
+Gunakan **Buka-Konfigurasi.cmd** di direktori proyek untuk membuka profil Windows. Peluncur memeriksa `Packages\OpenAI.Codex_2p2nqsd0c76g0\LocalCache\Local\PanenDeal\cloud.env` dalam `%LOCALAPPDATA%` lebih dahulu, lalu `%LOCALAPPDATA%\PanenDeal\cloud.env`. Berkas memuat rahasia khusus mesin. Jangan mengirimkannya lewat chat, membagikan layar saat dibuka atau menyalinnya ke OneDrive. Arsip sumber tidak membawa profil ini. Jika memasang di komputer baru, gunakan `npm ci` untuk dependensi dan siapkan konfigurasi server secara terpisah.
+
+### Cara koneksi Edge bekerja
+
+- Supabase menjalankan migrasi `panendeal_initial_ledger` dari `pgSetup` di `src/lib/postgres.ts`. Skema menyimpan lima tabel privat. RLS aktif tanpa kebijakan klien dan akses langsung dicabut. Pemeriksaan pemilik catatan dijalankan di server Next.js.
+- Fungsi Edge `panendeal` menerima nama operasi yang telah ditentukan di `src/lib/statements.mjs` dan parameter terikat. Ia menolak permintaan tanpa kunci server. Layanan menggunakan [variabel lingkungan bawaan Supabase](https://supabase.com/docs/guides/functions/secrets) untuk database dan Storage. Bucket `panendeal-nota` menerima PDF privat maksimum 2 MiB.
+- Mode Edge menggunakan `PANENDEAL_EDGE_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` dan `SUPABASE_ATTACHMENT_BUCKET=panendeal-nota`. Kosongkan `DATABASE_URL` dan `SUPABASE_SECRET_KEY` pada mode ini. Kode yang dijalankan pada peramban tidak memerlukan rahasia.
+- Sumber fungsi ada di `scripts/panendeal-edge.mjs`. Pada deployment, bundel dengan `src/lib/statements.mjs` sebagai `./statements.mjs`, sesuaikan jalur impornya dan ganti `__EDGE_SHA256__` dengan digest SHA-256 heksadesimal dari teks kunci server acak 64 karakter heksadesimal. Autentikasi fungsi memeriksa kunci melalui header `x-pd-server`. Verifikasi JWT gateway dinonaktifkan untuk fungsi ini. Jangan pasang kode dengan pemeriksaan kunci dinonaktifkan. Saat merotasi kunci, perbarui digest fungsi dan profil server bersama.
+- Dua akun uji sementara dengan email terkonfirmasi telah menguji login, riwayat, penguncian dan penolakan akses silang. Akun dan dua PDF uji kemudian dibersihkan. Penerimaan email konfirmasi melalui kotak masuk nyata dan tujuan pengalihan masih perlu diuji sebelum mengundang pengguna. Gunakan [pengaturan URL Auth](https://supabase.com/docs/guides/auth/redirect-urls).
+- Untuk menguji dua server yang sedang menyala, gunakan `$env:PD_DUAL_TEST='1'` lalu `npm.cmd run e2e -- tests/preview.spec.ts`. Kode `scripts/two-accounts.mjs` mengekspor `verifyAccounts` untuk sepasang akun uji terkonfirmasi. Uji ini menulis kesepakatan sungguhan dalam lingkungan uji. Gunakan hanya akun khusus QA.
+
+## Perintah demo dan alternatif konfigurasi langsung
+
+Buka [panduan interaktif PanenDeal](Panduan-Cloud-PanenDeal.html) di peramban dari folder proyek. Tahap pertama cukup untuk demo. Tahap lainnya bersifat opsional. Panduan menyimpan centang di peramban bila diizinkan dan tidak meminta kunci. Jika proyek berada di OneDrive, pertahankan demo tanpa kunci di folder ini. Siapkan salinan uji terpisah di luar folder sinkronisasi sebelum mengisi `.env.local`.
+
+| Perintah PowerShell | Yang diperiksa |
+|---|---|
+| `npm.cmd run cloud:plan` | Memeriksa format, pasangan variabel dan beberapa kesalahan konfigurasi tanpa jaringan. [LOKAL] menandai mode bawaan, [TERISI] menandai nilai yang tersedia dan [PERIKSA] meminta koreksi. Koneksi serta izin belum diuji. |
+| `npm.cmd run demo:check` | Menjalankan simulasi sintetis dengan kalkulator dan arsip harga lokal. Perbandingan saja berhenti tanpa draf. Saat diminta, lima alat menghasilkan draf Rp29.000/kg dan estimasi bersih Rp32.610.000. Tidak perlu server, akun atau kunci. |
+| `npm.cmd run cloud:gemini` | Opsional. Mengirim dua skenario sintetis ke Gemini, dapat memakai kuota API dan berhenti pada usulan. Kunci kosong atau pengalihan ke kalkulator menyebabkan uji gagal. |
+| `npm.cmd run cloud:check` | Membaca metadata PostgreSQL dan bucket jika diatur. Uji masuk, akses dua akun dan penyimpanan PDF tetap dilakukan di aplikasi. |
+| `npm.cmd run cloud:storage` | Dapat membuat bucket PDF privat jika belum ada dan layanan memberi 404. Jalankan hanya di proyek yang sudah dipilih tim. |
+
+Tidak ada perpindahan data otomatis dari SQLite ke PostgreSQL. Gunakan akun sintetis untuk demo. Pengujian layanan eksternal, pengaturan biaya dan publikasi memerlukan keputusan tim.
+
+## Perubahan setelah audit PRD
+
+Lihat [audit PRD dan prioritas lomba](Audit-PRD-PanenDeal.md). Untuk memeriksa fitur terbaru, mulai dari **Coba Demo Gratis**.
+
+- **Analisis cepat** di beranda membuka isian pesan untuk panen aktif. Gunakan pilihan panen baru untuk alur pencatatan awal. Contoh pesan lengkap untuk demo adalah “Pak Rudi nawar 1,2 ton cabai 26rb/kg tanpa susut, ongkir 100rb, tanpa biaya tambahan”. Hasil bersihnya Rp31.100.000. Pastikan seluruh isi pesan sudah sesuai sebelum menyimpan.
+- **Bandingkan rincian** menampilkan susut dalam kg dan rupiah, rincian biaya, harga efektif dan selisih dengan peringkat pertama. Jika banyak pengepul, geser tabel secara horizontal.
+- **Tolak tawaran** mengeluarkan satu pengepul dari peringkat. **Aktifkan kembali** memulihkannya beserta catatannya. Kedua tindakan membatalkan semua draf persetujuan pada panen itu. Untuk hanya membatalkan pesan, gunakan **Tolak draf**.
+- Pendaftaran memerlukan pilihan provinsi dan menyediakan isian WhatsApp opsional. Saat membuat panen, periksa ulang lokasi sebelum meminta acuan harga.
+
+## Coba alur utama
+
+1. Buka **Cabai Merah Keriting**. Untuk stok 1.200 kg, Bu Sari menawarkan Rp27.000/kg tanpa potongan. Pak Hendra menawarkan Rp28.000/kg dengan susut 5%, ongkir Rp350.000 dan karung Rp100.000.
+2. Bandingkan hasil bersih Rp32.400.000 dan Rp31.470.000. Pilih Pak Hendra dan periksa simulasi untuk menyamai Bu Sari. Harga minimum Rp28.816/kg atau Rp28.509/kg bila Pak Hendra menanggung ongkir.
+3. Biarkan biaya awal tetap. Pilih **Siapkan tawar balik** dan tinjau Rp29.000/kg. Ubah draf, tekan **Tinjau nanti**, lalu muat ulang dan buka bagian **Menunggu persetujuan**. Menolak draf hanya mencatat penolakan. Menyetujui pengiriman uji mengirim permintaan HTTP ke penerima internal. Draf WhatsApp hanya dibuka jika pengguna memilih tombolnya. Nomor WhatsApp opsional dapat diisi pada formulir pengepul. Pengguna memeriksa kontak dan menekan kirim sendiri. Buka **Pengaturan → Inspektor pengiriman** untuk memeriksa kode HTTP dan muatan, atau unduh PDF tawar balik lewat **Aktivitas panen**.
+4. Pilih **Catat balasan**. Dalam simulasi, anggap pengepul menerima usul. Gunakan harga draf, periksa kembali biaya dan simpan. Hasil baru Rp32.610.000 atau Rp210.000 di atas Bu Sari.
+5. Pilih **Konfirmasi kesepakatan** untuk pengepul terpilih. Sesudah persetujuan akhir, panen terkunci. Di **Riwayat**, pilih hasil negosiasi **Bersih naik** dan komoditas **Cabai Merah Keriting**. Selisih dari harga awal Pak Hendra adalah Rp1.140.000. Unduh nota PDF dari rincian atau riwayat. Nota adalah catatan pengguna dan tidak memverifikasi pembayaran.
+6. Coba juga **Catat Panen → Tambah Tawaran → Dari pesan**. Teks seperti “Pak Dedi nawar Rp28.000/kg, susut 5%, ongkir Rp350.000, karung Rp100.000” akan mengisi sebagian formulir. Isilah komponen yang belum diketahui. Gunakan nol hanya jika tidak ada biaya. Periksa hasil pembacaan sebelum menyimpan.
+
+## Cara kerja
+
+- Aplikasi memakai Next.js App Router, React, TypeScript, CSS responsif, Lucide serta font lokal Nunito dan Plus Jakarta Sans. Logo dan pose Pande untuk aplikasi berada di `public/mascot`.
+- `src/lib/domain.ts` memvalidasi data dengan Zod. Perhitungan harga menggunakan rupiah bulat, bobot dalam 0,01 kg dan susut dalam 0,01%. Simulasi memperhitungkan biaya dan susut untuk mencapai target bersih. Biaya budidaya dan transaksi pembayaran berada di luar perhitungan.
+- `src/lib/agent.ts` menggunakan AI SDK dengan batas lima langkah analisis. Pande dapat menghitung, membandingkan, melihat acuan, membaca maksimal lima transaksi sejenis, menyimulasikan dan menyiapkan draf atas permintaan. Pengiriman dan penguncian hanya tersedia lewat tindakan petani. Buka **Proses Pande → Detail teknis agen** untuk melihat mode, jumlah panggilan model, alat, hasil dan waktu proses. Pande berhenti memanggil model setelah seluruh alat wajib selesai. Jika analisis dialihkan ke kalkulator, `alasan_lokal` menjelaskan penyebab tanpa menyimpan galat mentah penyedia. Jika Gemini belum disetel atau pemanggilan alat tidak lengkap, aplikasi mengulang perhitungan secara lokal. Pengisian dari pesan mengirim teks ke Gemini bila dikonfigurasi. Hindari data pribadi.
+- `src/app/api/panen/route.ts` memeriksa sesi, kepemilikan, versi catatan dan ID usulan. Perubahan syarat atau tujuan pengiriman membatalkan persetujuan yang terdampak. Penguncian menutup seluruh stok. Panen terbuka dapat dibatalkan dan dihapus dengan konfirmasi. Panen terkunci tidak bisa dihapus, kecuali pengaturan ulang data demonstrasi.
+- `src/lib/db.ts` memakai satu dokumen per akun dengan pembaruan atomik berdasarkan revisi. Klik ganda atau data lama dapat menghasilkan HTTP 409. Riwayat memakai ringkasan yang disimpan bersama transaksi, dengan filter, total, `LIMIT` dan `OFFSET` di SQL untuk sepuluh transaksi per halaman. Catatan lengkap tiap panen tersedia di halaman rinciannya. Login lokal menggunakan scrypt dan cookie HttpOnly.
+- Basis data lokal tersimpan di `.panen/app.sqlite`. Folder ini dapat tersinkronisasi oleh OneDrive. Jangan memublikasikannya. Gunakan data sintetis saat presentasi.
+
+## Konfigurasi layanan
+
+Salin `.env.example` ke `.env.local` untuk layanan yang ingin dipakai, lalu mulai ulang server. Biarkan variabel opsional kosong untuk menjalankan demo lokal. Simpan semua rahasia hanya di server. Jangan menuliskannya di chat, repositori atau kode peramban.
+
+| Variabel | Kegunaan |
+|---|---|
+| `APP_URL` | Origin aplikasi untuk metadata, cookie Secure dan webhook internal. Gunakan `http://127.0.0.1:3140` saat demo lokal dan URL HTTPS sebenarnya di hosting sebelum build. |
+| `GOOGLE_GENERATIVE_AI_API_KEY`, `GEMINI_MODEL_ID` | Mengaktifkan Google Gemini. ID bawaan mengikuti PRD, `gemini-3.5-flash-lite`. Pastikan model dan pemanggilan alat tersedia di proyek yang dipilih. |
+| `DATABASE_URL` | Koneksi PostgreSQL termasuk Supabase. Gunakan koneksi terenkripsi dan basis data khusus yang bisa diakses server. Pada Vercel gunakan PostgreSQL langsung atau koneksi Edge di atas. |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Isi keduanya untuk Supabase Auth. Sesi aplikasi tetap dikelola PanenDeal setelah proses masuk. |
+| `SUPABASE_SECRET_KEY`, `SUPABASE_ATTACHMENT_BUCKET` | Bersama `SUPABASE_URL`, mengaktifkan arsip PDF di bucket privat untuk akun terdaftar. Nama bucket bebas, misalnya `panendeal-nota`. |
+| `BAPANAS_FEED_URL`, `BAPANAS_API_KEY` | Alamat HTTPS layanan harga berizin dengan format di bawah ini dan kunci opsional di header `X-API-Key`. |
+| `PANENDEAL_WEBHOOK_URL`, `WEBHOOK_SIGNING_SECRET` | Aktifkan pilihan webhook eksternal yang telah diverifikasi pengelola. Gunakan rahasia acak unik yang dibagikan secara aman dengan penerima. |
+
+### Harga produsen
+
+Aplikasi menyertakan harga nasional tujuh komoditas dari [publikasi Bapanas bulan Agustus 2026, halaman 21](https://data.badanpangan.go.id/nfs_storage/public/publication/documents/1796616639.pdf#page=21). Contohnya, cabai merah keriting Rp26.496/kg. Arsip hanya memberi konteks historis. Harga gabah kering giling pada tabel tersebut berada di tingkat penggilingan.
+
+`src/lib/bapanas.ts` memanggil GET dengan parameter `crop`, `province` dan `level=PRODUCER`. Kontrak aplikasi menggunakan data yang sudah dinormalisasi. Akses langsung ke API Panel Harga belum diverifikasi. Penyedia berizin perlu memetakan responsnya ke bentuk berikut. Contoh ini data uji.
+
+```json
+{
+  "crop": "Cabai Merah Keriting",
+  "province": "Jawa Timur",
+  "date": "2026-12-30",
+  "price": 30000,
+  "unit": "Rp/kg",
+  "level": "PRODUCER",
+  "grade": "Grade A",
+  "basis": "NET_INITIAL_KG"
+}
+```
+
+Batas waktu empat detik dan masa simpan enam jam. Untuk penilaian pasar, tanggal data maksimal dua hari kalender yang lalu (WIB), komoditas, provinsi serta mutu harus cocok, dan basis harus bersih per kg awal. Gunakan `GROSS` atau `UNSPECIFIED` bila sesuai sumber. Jangan melabeli harga kotor sebagai bersih. Patokan pasar memakai ambang usulan PRD. Simulasi berdasarkan target bersih dan perbandingan penawaran petani tetap berjalan ketika acuan tidak cocok.
+
+### Persetujuan, webhook dan PDF
+
+Setelah persetujuan pertama, server menyimpan status pemrosesan sebelum mengirim POST JSON `counter_offer.sent`. Penerima bawaan `/api/webhook-sandbox` memeriksa bukti permintaan dan mempertahankan maksimal 50 tanda terima per akun. Inspektor menampilkan hingga 50 pengiriman terakhir. Perincian aktivitas tetap berada di catatan panen. Tujuan eksternal hanya aktif untuk akun terdaftar yang memilihnya di pengaturan. Gunakan hanya endpoint HTTPS publik yang dikuasai atau dipercaya, dengan pengaturan jaringan keluar yang membatasi akses ke jaringan privat.
+
+Penerima memeriksa `X-PanenDeal-Signature` berupa HMAC-SHA256 heksadesimal atas byte JSON mentah. Simpan `Idempotency-Key` untuk menghindari pemrosesan ganda. Waktu tunggu lima detik. Respons non-2xx atau putus koneksi ditandai sebagai belum terkonfirmasi. Cek dahulu di penerima, kemudian gunakan **Kirim ulang webhook** bila perlu. Percobaan ulang menggunakan ID yang sama. HTTP 200 di sistem uji berarti penerimaan internal, tanpa pengiriman WhatsApp.
+
+Setelah persetujuan akhir, petani dapat mengunduh nota dari `/api/nota/[id]`. Parameter `?quote=[id log]` dipakai untuk ringkasan tawar balik. Server memeriksa pemilik setiap kali berkas diminta. Jika Storage privat belum tersedia, PDF dapat dibuat saat diunduh. Arsip yang sebelumnya sudah tersimpan di layanan eksternal memerlukan kebijakan retensi tersendiri.
+
+### Alternatif PostgreSQL langsung dan hosting
+
+1. Pilih proyek Supabase khusus untuk pengujian. Gunakan URL proyek, publishable key dan string koneksi database dari proyek yang sama. Jangan beralih penyedia login pada basis data yang sudah berisi akun tanpa migrasi.
+2. Isi variabel Storage di server dan gunakan bucket privat khusus PDF. Bila belum ada, `npm run cloud:storage` membaca `.env.local` dan membuat satu bucket privat khusus PDF dengan batas 2 MiB per berkas jika layanan mengembalikan 404. Perintah ini tidak mengubah bucket publik. Lihat [acuan pembuatan bucket Supabase](https://supabase.com/docs/reference/javascript/file-buckets-createbucket).
+3. Jalankan server dengan koneksi PostgreSQL 14+ khusus PanenDeal. Pada akses pertama, `src/lib/postgres.ts` menyiapkan tabel `pd_users`, `pd_sessions`, `pd_prices`, `pd_receipts` dan `pd_deals` dalam satu transaksi. Peran server memerlukan hak membuat skema dan kepemilikan tabel. RLS diaktifkan dan akses langsung dari peran API dicabut. Sesi di server menentukan pemilik setiap operasi. Lihat [panduan hak akses Supabase](https://supabase.com/docs/guides/api/securing-your-api).
+4. Akses `/api/health`, lalu jalankan `npm run cloud:check`. Pemeriksaan membaca metadata RLS, hak akses, pemicu PostgreSQL dan konfigurasi bucket tanpa mencetak rahasia. Status LOKAL menyatakan layanan belum dipilih. Pemeriksaan kunci login hanya memeriksa keberadaannya. Buka **Pengaturan**. Daftarkan akun uji, ikuti konfirmasi email jika diaktifkan dan unduh dua jenis PDF. Periksa objek di bucket dan pastikan akun lain tidak dapat mengunduhnya. Status konfigurasi di aplikasi hanya menandakan variabel telah terisi.
+5. Untuk produksi jalankan `npm run build` lalu `npm start`. Pastikan origin webhook dapat dijangkau server dan HTTPS aktif. Siapkan pembatasan permintaan terpusat, pencadangan, hak akses serta retensi sebelum membuka layanan untuk umum.
+
+## Verifikasi dan batas pengujian
+
+- `npm run check` memeriksa TypeScript. `npm test` menguji kalkulasi, harga, kegagalan layanan, PDF dan pemanggilan alat dengan model uji AI SDK.
+- `npm test` juga mencakup pengiriman operasi Edge, pemeriksaan konfigurasi dan pembuatan bucket privat melalui server tiruan lokal. Untuk menguji kedua bagian ini saja, gunakan `node --test tests/plan.test.mjs tests/storage.test.mjs`.
+- `npm run e2e -- tests/guide.spec.ts` memeriksa panduan mandiri di Chrome pada tiga ukuran layar tanpa server aplikasi.
+- `npm run test:postgres` memerlukan `PD_TEST_DATABASE_URL` untuk database PostgreSQL lokal khusus uji. Pengujian memasang skema, memeriksa isolasi dan penguncian kesepakatan, lalu membersihkan dua akun uji sementara.
+- `npm run e2e` menguji aplikasi yang sudah berjalan di port 3140 menggunakan Chrome. Ubah `TEST_URL` untuk port berbeda dan `PW_CHANNEL` bila menggunakan kanal peramban lain. Gunakan server lokal terisolasi dan kosongkan kunci layanan eksternal.
+- Untuk skenario akun lokal, jalankan server dengan `PD_TEST_DB=1` dan Playwright dengan `PD_ACCOUNT_TEST=local`. Jika `DATABASE_URL` terisi, pengujian menulis ke PostgreSQL tersebut. Gunakan hanya basis data uji. Jika kosong, server memakai `.panen/test.sqlite`.
+- Pengujian lokal mencakup SQLite, PostgreSQL, dan penerima HTTP internal. Hasil uji dengan model tiruan dan data harga contoh tidak membuktikan konektivitas layanan eksternal. Sebelum lomba, verifikasi Gemini, layanan harga provinsi, Supabase, webhook eksternal dan URL hosting sesuai kebutuhan tim.
+- PostgreSQL menyimpan satu baris per kesepakatan dalam `pd_deals`, dengan kunci utama gabungan pemilik dan ID panen. Pemicu menolak pengeditan atau penghapusan panen terkunci dari dokumen petani terdaftar. Perubahan dokumen dan riwayat berhasil atau dibatalkan bersama. SQLite tetap menggunakan dokumen JSON dan validasi pada server. Detail tawaran dan aktivitas masih berupa JSON per akun dan skema Drizzle lengkap belum diterapkan. Fitur penjualan parsial, konfirmasi bilateral dan transfer dana berada di luar versi ini. Belum ada pengukuran dampak lapangan.
+
+## Lisensi dan atribusi
+
+Logo dan ilustrasi Pande berasal dari aset pengguna di `pande_mascot`. Latar sawah dibuat menggunakan OpenAI Imagegen. Kode dan dokumentasi disusun dengan bantuan OpenAI Codex. Tim perlu meninjau dan mendeklarasikan bantuan AI sesuai ketentuan lomba. Belum ada lisensi redistribusi proyek yang ditetapkan oleh pemilik. Pustaka pihak ketiga mengikuti lisensi masing-masing, termasuk Lucide (ISC), Nunito dan Plus Jakarta Sans (SIL OFL).

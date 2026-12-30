@@ -1,0 +1,168 @@
+"use client";
+import { useState, useEffect } from "react";
+import Image from "next/image";
+import { ArrowRight, LoaderCircle, Menu, X } from "lucide-react";
+
+export async function request(action?: string, body: object = {}, query = "") {
+  const r = await fetch(
+    "/api/panen" + query,
+    action
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...body, action }),
+        }
+      : { cache: "no-store" },
+  );
+  const response = await r.json();
+  if (!r.ok) {
+    if (r.status === 401) location.assign("/login");
+    throw new Error(response.error || "Coba lagi sebentar.");
+  }
+  return response;
+}
+export function Brand() {
+  return (
+    <a href="/" className="brand">
+      <Image src="/mascot/logo_panendeal.webp" alt="" width="46" height="43" />
+      <span>
+        Panen<b>Deal</b>
+      </span>
+    </a>
+  );
+}
+export function Pande({
+  pose = "welcoming",
+  className = "",
+  hero = false,
+}: {
+  pose?: string;
+  className?: string;
+  hero?: boolean;
+}) {
+  const [w, h] =
+    pose === "welcoming"
+      ? [1920, 2092]
+      : pose === "idle"
+        ? [737, 887]
+        : [860, 887];
+  const descriptions: Record<string, string> = {
+    welcoming: "Pande menyapa petani di sawah",
+    teaching: "Pande menjelaskan cara kerja PanenDeal",
+    thinking: "Pande memeriksa catatan panen",
+    recommending: "Pande menunjukkan hasil perbandingan",
+    happy: "Pande merayakan kesepakatan",
+    idle: "Pande, maskot rusa bercaping",
+  };
+  return (
+    <Image
+      width={w}
+      height={h}
+      preload={hero}
+      sizes={
+        hero
+          ? "(max-width:760px) 260px, 460px"
+          : pose === "teaching" || pose === "idle"
+            ? "360px"
+            : "180px"
+      }
+      className={"pande " + className}
+      src={"/mascot/pande_" + pose + (pose === "idle" ? ".png" : ".webp")}
+      alt={descriptions[pose] ?? "Pande"}
+      draggable={false}
+    />
+  );
+}
+export function Demo({
+  label = "Coba Demo",
+  outline = false,
+}: {
+  label?: string;
+  outline?: boolean;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <>
+      <button
+        type="button"
+        className={"btn " + (outline ? "outline" : "")}
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await request("demo");
+            location.assign("/dashboard");
+          } catch {
+            setBusy(false);
+            setError("Demo belum dapat dibuka. Coba lagi.");
+          }
+        }}
+      >
+        {busy ? <LoaderCircle className="spin" /> : null}
+        {label}
+        {!busy && <ArrowRight />}
+      </button>
+      {error && (
+        <button onClick={() => setError("")} role="alert" className="toast">
+          {error} <X />
+        </button>
+      )}
+    </>
+  );
+}
+export function Navbar() {
+  const [signed, setSigned] = useState(false);
+  useEffect(() => {
+    let active = true;
+    request(undefined, {}, "?view=session")
+      .then((r) => {
+        if (active) setSigned(r.signed);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+  const [open, toggle] = useState(false);
+  return (
+    <header className="top">
+      <div className="wrap bar">
+        <Brand />
+        <nav className={open ? "show" : ""} onClick={() => toggle(false)}>
+          <a href="#masalah">Masalah</a>
+          <a href="#solusi">Solusi</a>
+          <a href="#cara-kerja">Cara Kerja</a>
+          <a href="#faq">FAQ</a>
+          {!signed && (
+            <a className="onlySmall" href="/login">
+              Masuk
+            </a>
+          )}
+        </nav>
+        <div className="row">
+          {signed ? (
+            <a className="btn" href="/dashboard">
+              Buka Beranda <ArrowRight />
+            </a>
+          ) : (
+            <>
+              <a href="/login" className="loginLink">
+                Masuk
+              </a>
+              <Demo />
+            </>
+          )}
+          <button
+            aria-label="Menu utama"
+            className="icon onlySmall"
+            aria-expanded={open}
+            onClick={() => toggle(!open)}
+          >
+            {open ? <X /> : <Menu />}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

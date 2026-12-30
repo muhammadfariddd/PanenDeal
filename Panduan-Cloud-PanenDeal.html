@@ -1,0 +1,1295 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>PanenDeal • Panduan demo lokal dan cloud</title>
+    <link rel="icon" href="public/mascot/logo_panendeal.webp" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --green: #1b603c;
+        --ink: #153a2a;
+        --muted: #52675d;
+        --line: #e0e7df;
+        --lime: #e6f3df;
+        --paper: #f6f7f0;
+        --accent: #ffce59;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: #304b3c;
+        font:
+          16px/1.65 "Segoe UI",
+          system-ui,
+          sans-serif;
+        overflow-wrap: anywhere;
+      }
+      h1,
+      h2,
+      h3,
+      .brand,
+      strong,
+      b {
+        color: var(--ink);
+      }
+      h1,
+      h2,
+      h3,
+      .brand,
+      .fig {
+        font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+        line-height: 1.16;
+        letter-spacing: -0.036em;
+        font-weight: 800;
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(2.2rem, 4.6vw, 3.65rem);
+        max-width: 13em;
+        margin: 12px 0;
+      }
+      h2 {
+        font-size: clamp(1.6rem, 3.2vw, 2.05rem);
+        margin: 6px 0 16px;
+      }
+      h3 {
+        font-size: 1.22rem;
+        margin: 24px 0 8px;
+        letter-spacing: -0.02em;
+      }
+      a {
+        color: var(--green);
+        font-weight: 650;
+        text-underline-offset: 3px;
+      }
+      a:hover {
+        color: #104323;
+      }
+      button,
+      .btn {
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        font: inherit;
+        font-size: 0.92rem;
+        font-weight: 700;
+        border-radius: 12px;
+        border: 1px solid #cddacf;
+        padding: 10px 16px;
+        background: white;
+        color: var(--green);
+        text-decoration: none;
+      }
+      button:hover,
+      .btn:hover {
+        background: var(--lime);
+      }
+      :focus-visible {
+        outline: 3px solid #ca7015;
+        outline-offset: 3px;
+      }
+      .wrap {
+        max-width: 1176px;
+        margin: auto;
+        padding: 0 32px;
+      }
+      header,
+      .brand,
+      .tools,
+      .track,
+      .codeTop,
+      .row,
+      footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        min-height: 86px;
+      }
+      .brand {
+        font-size: 1.55rem;
+        gap: 7px;
+        text-decoration: none;
+      }
+      .brand img {
+        height: 54px;
+        width: 54px;
+        object-fit: contain;
+      }
+      .brand span span {
+        color: #be6500;
+      }
+      .tools {
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .tools button {
+        padding: 8px 14px;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .hero {
+        background: #e3f3d3;
+        position: relative;
+        border-radius: 26px;
+        isolation: isolate;
+        overflow: hidden;
+        padding: 40px 42px;
+        display: flex;
+        align-items: center;
+      }
+      .hero:before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -2;
+        background:
+          linear-gradient(
+            90deg,
+            #e8f5d9 0%,
+            #e8f5d9 36%,
+            #e8f5d9cc 53%,
+            #e8f5d900 83%
+          ),
+          url("public/sawah.webp") center right / cover;
+      }
+      .hero p {
+        max-width: 32em;
+        margin: 0 0 20px;
+        font-size: 1.05rem;
+      }
+      .hero > div {
+        max-width: 68%;
+      }
+      .hero img {
+        width: 32%;
+        height: 96%;
+        object-fit: contain;
+        object-position: center bottom;
+        position: absolute;
+        bottom: 0;
+        right: 4%;
+        z-index: -1;
+        filter: drop-shadow(0 8px 10px #14341922);
+      }
+      .overline {
+        font-size: 0.75rem;
+        color: var(--green);
+        text-transform: uppercase;
+        font-weight: 800;
+        letter-spacing: 0.115em;
+      }
+      .pill {
+        background: #ffffffbf;
+        border-radius: 40px;
+        padding: 6px 12px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        letter-spacing: 0.075em;
+      }
+      .dot {
+        height: 9px;
+        width: 9px;
+        background: #388348;
+        border-radius: 50%;
+      }
+      .btn {
+        color: white;
+        background: var(--green);
+        border: none;
+        padding: 11px 18px;
+      }
+      .btn:hover {
+        background: #103e27;
+        color: white;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 274px 1fr;
+        gap: 26px;
+        align-items: start;
+        margin: 28px 0;
+      }
+      aside,
+      .panel {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        box-shadow: 0 3px 5px #18371704;
+      }
+      aside {
+        position: sticky;
+        top: 18px;
+        padding: 23px 15px 14px;
+      }
+      .track {
+        margin: 0 7px;
+      }
+      #count {
+        font-size: 0.84rem;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      progress {
+        display: block;
+        appearance: none;
+        border: none;
+        width: calc(100% - 14px);
+        height: 7px;
+        margin: 12px 7px 20px;
+        background: #edf1e9;
+        border-radius: 9px;
+        overflow: hidden;
+        accent-color: var(--green);
+      }
+      progress::-webkit-progress-bar {
+        background: #edf1e9;
+      }
+      progress::-webkit-progress-value {
+        background: #448350;
+      }
+      nav a {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        text-decoration: none;
+        padding: 10px 9px;
+        font-size: 0.925rem;
+        color: #4f6557;
+        border-radius: 12px;
+        margin: 2px 0;
+      }
+      nav a:hover {
+        background: #f1f6ed;
+      }
+      nav a[aria-current] {
+        background: var(--lime);
+        color: #185330;
+      }
+      .num {
+        display: grid;
+        place-items: center;
+        background: #f2f5ed;
+        font-size: 0.78rem;
+        border-radius: 50%;
+        height: 29px;
+        width: 29px;
+        flex: none;
+        color: #385541;
+      }
+      nav a[aria-current] .num,
+      nav a.done .num {
+        background: var(--green);
+        color: #fff;
+      }
+      nav a.done .num {
+        font-size: 0;
+      }
+      nav a.done .num:after {
+        content: "✓";
+        font-size: 1rem;
+      }
+      aside small {
+        display: block;
+        border-top: 1px solid var(--line);
+        margin: 14px 6px 0;
+        padding: 14px 0 8px;
+        color: var(--muted);
+        line-height: 1.48;
+      }
+      main {
+        min-width: 0;
+      }
+      .panel {
+        padding: 32px 36px;
+        scroll-margin-top: 18px;
+        margin-bottom: 20px;
+      }
+      .panel:last-child {
+        margin-bottom: 0;
+      }
+      p {
+        margin: 10px 0;
+      }
+      ol,
+      ul {
+        padding-left: 1.35em;
+        margin: 8px 0 18px;
+      }
+      li {
+        padding-left: 0.28em;
+        margin-bottom: 10px;
+      }
+      li::marker {
+        color: var(--green);
+        font-weight: 700;
+      }
+      code {
+        font:
+          0.89em/1.55 Consolas,
+          "Courier New",
+          monospace;
+        background: #eef3ed;
+        color: #234d32;
+        border-radius: 5px;
+        padding: 2px 4px;
+      }
+      .terminal {
+        border-radius: 14px;
+        background: #142e24;
+        color: #f6fff4;
+        overflow: hidden;
+        margin: 16px 0;
+      }
+      .codeTop {
+        padding: 8px 14px 8px 18px;
+        border-bottom: 1px solid #ffffff21;
+        font:
+          600 0.78rem "Segoe UI",
+          sans-serif;
+        color: #cae0d1;
+      }
+      .codeTop button {
+        font-size: 0.82rem;
+        padding: 5px 9px;
+        background: #ffffff0c;
+        color: #f4fcf2;
+        border: 1px solid #ffffff36;
+        border-radius: 8px;
+      }
+      .codeTop button:hover {
+        background: #31543f;
+      }
+      pre {
+        font-size: 1rem;
+        padding: 14px 18px 16px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 0;
+      }
+      pre code {
+        background: none;
+        color: #f3fcf2;
+        padding: 0;
+      }
+      .numbers {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin: 20px 0;
+        background: #eff6e9;
+        border-radius: 15px;
+        padding: 18px 6px;
+      }
+      .numbers div {
+        display: grid;
+        text-align: center;
+      }
+      .numbers div + div {
+        border-left: 1px solid #d0decb;
+      }
+      .numbers span {
+        font-size: 0.83rem;
+        color: var(--muted);
+      }
+      .fig {
+        font-size: 1.23rem;
+        color: var(--green);
+        margin-top: 4px;
+      }
+      .note {
+        padding: 16px 19px;
+        background: #fff5d7;
+        border-radius: 14px;
+        margin: 18px 0;
+        font-size: 0.96rem;
+        color: #544421;
+      }
+      .note b {
+        color: #614407;
+      }
+      .mark {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        cursor: pointer;
+        border-top: 1px solid var(--line);
+        padding-top: 18px;
+        margin-top: 23px;
+        font-size: 0.96rem;
+        font-weight: 700;
+        color: var(--green);
+      }
+      input {
+        width: 21px;
+        height: 21px;
+        accent-color: var(--green);
+        margin: 2px 0 0;
+        flex: none;
+      }
+      details {
+        border-bottom: 1px solid var(--line);
+        padding: 13px 0;
+      }
+      summary {
+        font-weight: 700;
+        color: var(--green);
+        cursor: pointer;
+      }
+      details:last-child {
+        border: 0;
+      }
+      footer {
+        padding: 0 0 35px;
+        font-size: 0.9rem;
+      }
+      footer a {
+        flex: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 950px) {
+        .layout {
+          grid-template-columns: 225px 1fr;
+          gap: 16px;
+        }
+        aside {
+          padding: 18px 9px 10px;
+        }
+        nav a {
+          font-size: 0.865rem;
+          gap: 8px;
+        }
+        .panel {
+          padding: 24px;
+        }
+        .hero {
+          padding: 30px;
+        }
+        .hero p {
+          font-size: 1rem;
+        }
+        .hero:before {
+          background-image:
+            linear-gradient(90deg, #e8f5d9 10%, #e8f5d9e8 52%, #e8f5d933 85%),
+            url("public/sawah.webp");
+        }
+        .fig {
+          font-size: 1.06rem;
+        }
+        .wrap {
+          padding: 0 20px;
+        }
+      }
+      @media (max-width: 760px), (max-height: 585px) {
+        .layout {
+          display: block;
+          margin: 18px 0;
+        }
+        aside {
+          position: static;
+          padding: 14px;
+          margin-bottom: 18px;
+        }
+        nav {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 3px;
+        }
+        nav a {
+          margin: 0;
+        }
+        progress {
+          margin-bottom: 10px;
+        }
+        aside small {
+          margin-top: 8px;
+          padding-bottom: 0;
+        }
+        .tools > span {
+          display: none;
+        }
+      }
+      @media (max-width: 570px) {
+        body {
+          font-size: 0.96rem;
+        }
+        .wrap {
+          padding: 0 13px;
+        }
+        header {
+          min-height: 70px;
+        }
+        .brand {
+          font-size: 1.24rem;
+        }
+        .brand img {
+          width: 41px;
+          height: 41px;
+        }
+        .tools button {
+          padding: 8px 12px;
+        }
+        .hero {
+          padding: 22px 18px 155px;
+          border-radius: 21px;
+        }
+        .hero > div {
+          max-width: 100%;
+        }
+        .hero:before {
+          background-image:
+            linear-gradient(
+              #e8f5d9 0%,
+              #e8f5d9 53%,
+              #e8f5d9d1 64%,
+              transparent 94%
+            ),
+            url("public/sawah.webp");
+          background-position: 77% bottom;
+        }
+        .hero img {
+          width: 49%;
+          height: 37%;
+          right: 1%;
+        }
+        .hero p {
+          font-size: 0.95rem;
+          margin-bottom: 15px;
+        }
+        h1 {
+          font-size: 2.19rem;
+          max-width: 11em;
+          text-wrap: balance;
+        }
+        .panel {
+          padding: 22px 17px;
+          border-radius: 19px;
+        }
+        .numbers {
+          grid-template-columns: 1fr;
+          gap: 7px;
+          padding: 13px;
+        }
+        .numbers div {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+        }
+        .numbers div + div {
+          border-left: 0;
+          border-top: 1px solid #d0decb;
+          padding-top: 7px;
+        }
+        .fig {
+          margin-top: 0;
+        }
+        aside {
+          padding: 12px 7px;
+        }
+        nav a {
+          font-size: 0.81rem;
+          line-height: 1.28;
+          padding: 8px 5px;
+        }
+        .num {
+          height: 24px;
+          width: 24px;
+          font-size: 0.72rem;
+        }
+        pre {
+          font-size: 0.91rem;
+          padding: 13px;
+        }
+        .btn {
+          padding: 10px 13px;
+        }
+      }
+      @media print {
+        body {
+          background: white;
+          font:
+            10pt/1.45 Arial,
+            sans-serif;
+        }
+        .wrap {
+          padding: 0;
+          max-width: none;
+        }
+        aside,
+        .tools,
+        .btn,
+        .codeTop button,
+        footer a,
+        .hero img,
+        .hero:before {
+          display: none;
+        }
+        .layout {
+          display: block;
+        }
+        .hero,
+        .panel,
+        .terminal,
+        .note {
+          padding: 0;
+          background: none;
+          border: 0;
+          box-shadow: none;
+        }
+        .hero > div {
+          max-width: none;
+        }
+        .hero p {
+          max-width: none;
+        }
+        .panel {
+          border-top: 1px solid #bbb;
+          border-radius: 0;
+          padding-top: 12pt;
+        }
+        .terminal {
+          border: 1px solid #bbb;
+          border-radius: 5px;
+        }
+        .terminal *,
+        pre code {
+          color: #132c21;
+        }
+        .numbers,
+        .mark,
+        .terminal,
+        details,
+        li {
+          break-inside: avoid;
+        }
+        h1,
+        h2,
+        h3,
+        .overline {
+          break-after: avoid;
+        }
+        .codeTop {
+          padding: 5px 12px;
+        }
+        pre {
+          font-size: 0.91rem;
+          padding: 5px 12px;
+        }
+        h1 {
+          font-size: 25pt;
+        }
+        h2 {
+          font-size: 18pt;
+        }
+        header {
+          min-height: 52px;
+        }
+      }
+    </style>
+  </head>
+  <body id="atas">
+    <div class="wrap">
+      <header>
+        <a class="brand" href="#atas"
+          ><img src="public/mascot/logo_panendeal.webp" alt="" /><span
+            >Panen<span>Deal</span></span
+          ></a
+        >
+        <div class="tools">
+          <span>Panduan tim pengembang</span
+          ><button type="button" id="print" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1"
+              /></svg
+            >Cetak
+          </button>
+        </div>
+      </header>
+      <div class="hero">
+        <div>
+          <span class="overline pill"
+            ><span class="dot"></span>Panduan mandiri</span
+          >
+          <h1>Dari demo lokal ke cloud</h1>
+          <p>
+            Buka pratinjau yang memakai Supabase untuk login, data panen dan
+            arsip nota. Aplikasi web berjalan di komputer ini.
+          </p>
+          <a
+            href="http://127.0.0.1:3145/"
+            target="_blank"
+            rel="noopener"
+            class="btn"
+            >Buka pratinjau
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 18 18 6M6 6h12v12" /></svg></a
+          ><a style="display: inline-block; margin: 8px 12px" href="#salinan"
+            >Cara menjalankan</a
+          >
+        </div>
+        <img
+          src="public/mascot/pande_teaching.webp"
+          alt="Pande memandu langkah persiapan"
+        />
+      </div>
+      <div class="layout">
+        <aside aria-label="Daftar isi dan kemajuan">
+          <div class="track">
+            <strong>Langkah tim</strong
+            ><span id="count" role="status">6 tahap</span>
+          </div>
+          <progress
+            max="6"
+            value="0"
+            aria-label="Langkah yang sudah dicentang"
+          ></progress>
+          <nav aria-label="Bab panduan">
+            <a href="#lokal" aria-current="location"
+              ><span class="num">01</span>Demo lokal</a
+            >
+            <a href="#salinan"><span class="num">02</span>Pratinjau cloud</a>
+            <a href="#gemini"><span class="num">03</span>Gemini</a>
+            <a href="#supabase"
+              ><span class="num">04</span>Database &amp; login</a
+            >
+            <a href="#pdf"><span class="num">05</span>Arsip PDF</a>
+            <a href="#hosting"><span class="num">06</span>Hosting Vercel</a>
+            <a href="#bantuan"><span class="num">?</span>Bantuan</a>
+          </nav>
+          <small id="hint"
+            >Centang sendiri setelah menguji. Panduan ini tidak menjalankan
+            perintah atau menghubungi layanan.</small
+          >
+        </aside>
+        <main>
+          <section id="lokal" class="panel">
+            <div class="overline">01 &nbsp; / &nbsp; Mulai di sini</div>
+            <h2>Uji tawar balik Pande</h2>
+            <p>
+              Untuk demo lokal, cukup selesaikan tahap ini. Buka PowerShell di
+              folder berisi <code>package.json</code>. Gunakan Node.js 22.14
+              atau lebih baru. Jika baru mengekstrak proyek, jalankan
+              <code>npm.cmd ci</code> dengan internet untuk memasang dependensi.
+            </p>
+            <div class="terminal">
+              <div class="codeTop"><span>PowerShell</span></div>
+              <pre><code>npm.cmd run cloud:plan
+npm.cmd run demo:check</code></pre>
+            </div>
+            <p>
+              Pastikan semua baris konfigurasi bertanda <b>[LOKAL]</b>. Pesan
+              bahwa <code>.env.local</code> belum ada wajar untuk demo tanpa
+              kunci. Uji kedua memakai 1.200 kg cabai sintetis dengan susut 5%
+              serta ongkir dan karung Rp450.000. Pande menguji dua permintaan.
+              Perbandingan saja berhenti tanpa draf. Saat diminta menawar balik,
+              Pande menjalankan lima langkah dan menyiapkan draf Pak Hendra.
+            </p>
+            <div class="numbers">
+              <div>
+                <span>Target bersih</span
+                ><strong class="fig">Rp32.400.000</strong>
+              </div>
+              <div>
+                <span>Draf per kg</span><strong class="fig">Rp29.000</strong>
+              </div>
+              <div>
+                <span>Estimasi bersih</span
+                ><strong class="fig">Rp32.610.000</strong>
+              </div>
+            </div>
+            <h3>Coba alurnya di aplikasi</h3>
+            <p>
+              Jika tombol demo belum tersambung, jalankan server dan biarkan
+              terminal terbuka.
+            </p>
+            <div class="terminal">
+              <div class="codeTop"><span>PowerShell</span></div>
+              <pre><code>npm.cmd run dev</code></pre>
+            </div>
+            <ol>
+              <li>
+                Buka
+                <a target="_blank" rel="noopener" href="http://127.0.0.1:3140/"
+                  >PanenDeal di port 3140</a
+                >. Pilih <b>Coba Demo Gratis → Cabai Merah Keriting</b>.
+                Bandingkan Bu Sari dan Pak Hendra.
+              </li>
+              <li>
+                Pilih Pak Hendra, pertahankan biaya dan pilih
+                <b>Siapkan tawar balik</b>. Periksa angka di atas dan mode
+                <b>Kalkulator lokal</b> di detail proses Pande.
+              </li>
+              <li>
+                Untuk simulasi lengkap, setujui pengiriman uji internal, lalu
+                pilih <b>Catat balasan</b>. Gunakan harga draf sebagai balasan
+                fiktif. Konfirmasi kesepakatan, buka <b>Riwayat</b> dan unduh
+                nota PDF. Penguncian menutup seluruh stok.
+              </li>
+            </ol>
+            <div class="note">
+              <b>Saat presentasi</b> jelaskan bahwa data harga nasional berasal
+              dari arsip Agustus 2026. Angka Rp32.610.000 adalah simulasi
+              pendapatan setelah potongan penjualan. Pengiriman uji masuk ke
+              penerima internal. Tidak ada WhatsApp atau pembayaran otomatis.
+            </div>
+            <label class="mark"
+              ><input type="checkbox" />Saya sudah memeriksa angka dan alur demo
+              lokal.</label
+            >
+          </section>
+
+          <section class="panel" id="salinan">
+            <div class="overline">02 &nbsp; / &nbsp; Supabase Singapura</div>
+            <h2>Jalankan pratinjau cloud</h2>
+            <p>
+              Di komputer yang sudah dikonfigurasi, klik dua kali
+              <b>Mulai-PanenDeal.cmd</b> di folder proyek. Biarkan jendelanya
+              terbuka. Jika server sudah berjalan, langsung buka
+              <a href="http://127.0.0.1:3145/" target="_blank" rel="noopener"
+                >PanenDeal di port 3145</a
+              >.
+            </p>
+            <p>
+              Server ini menggunakan PostgreSQL, Supabase Auth dan bucket
+              privat. Port 3140 tetap memakai SQLite. Kedua sesi terpisah dan
+              data lama tidak disalin ke cloud.
+            </p>
+            <h3>Periksa koneksi</h3>
+            <p>
+              Untuk pemeriksaan manual di PowerShell, buka direktori yang berisi
+              <code>package.json</code>. Perintah pertama memeriksa format tanpa
+              jaringan. Perintah kedua menghubungi Supabase dan memeriksa tiga
+              layanan.
+            </p>
+            <div class="terminal">
+              <div class="codeTop"><span>PowerShell</span></div>
+              <pre><code>npm.cmd run preview:plan
+npm.cmd run preview:check</code></pre>
+            </div>
+            <p>
+              Cari tiga baris <b>[OK]</b> untuk database, login email dan
+              bucket. Status <b>[TERISI]</b> hanya menunjukkan adanya
+              konfigurasi. <b>[PERIKSA]</b> meminta koreksi.
+            </p>
+            <p>
+              Jika kode aplikasi berubah, hentikan pratinjau lama dengan
+              <kbd>Ctrl+C</kbd>, lalu bangun dan jalankan kembali dari folder
+              proyek.
+            </p>
+            <div class="terminal">
+              <div class="codeTop"><span>PowerShell</span></div>
+              <pre><code>npm.cmd run build
+npm.cmd run preview:start</code></pre>
+            </div>
+            <div class="note">
+              <b>Profil khusus komputer ini.</b> Untuk membuka
+              <code>cloud.env</code>, jalankan
+              <code>Buka-Konfigurasi.cmd</code> dari folder proyek. Pintasan
+              memeriksa lokasi cache Codex dan folder profil Windows. Folder ZIP
+              tidak menyertakannya. Jangan tempel isi profil di chat, Git atau
+              folder sinkronisasi. Gunakan data sintetis karena demo di port
+              3145 juga menyimpan data di cloud.
+            </div>
+            <label class="mark"
+              ><input type="checkbox" />Saya sudah memeriksa tiga layanan di
+              port 3145.</label
+            >
+          </section>
+          <section class="panel" id="gemini">
+            <div class="overline">
+              03 &nbsp; / &nbsp; Opsional · kuota gratis saja
+            </div>
+            <h2>Uji Gemini dengan data sintetis</h2>
+            <p>
+              <a href="Bukti-Uji-Gemini.html"
+                >Lihat dua hasil uji Gemini di Chrome</a
+              >. Jika profil sudah terisi, cukup buka pratinjau. Mengulangi
+              pengujian akan memakai kuota tambahan.
+            </p>
+            <p>
+              Pande tetap bisa menghitung tanpa Gemini. Untuk mengaktifkan
+              model, gunakan proyek Google AI Studio yang terverifikasi
+              <b>Free tier</b>. Jika tarif atau akses belum jelas, lewati tahap
+              ini.
+            </p>
+            <ol>
+              <li>
+                Masuk ke
+                <a href="https://aistudio.google.com/apikey">Google AI Studio</a
+                >. Periksa
+                <a href="https://ai.google.dev/gemini-api/docs/pricing"
+                  >tarif model</a
+                >
+                serta akses
+                <a
+                  href="https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite"
+                  >model bawaan</a
+                >. Jangan aktifkan penagihan.
+              </li>
+              <li>
+                Buka profil secara privat di komputer yang sudah dikonfigurasi.
+                Jangan bagikan tangkapan layarnya. Isi
+                <code>GOOGLE_GENERATIVE_AI_API_KEY</code> sesuai
+                <a href="https://ai.google.dev/gemini-api/docs/api-key"
+                  >petunjuk kunci API Google</a
+                >. Biarkan nilai lain tetap sama. Simpan dan tutup editor.
+              </li>
+            </ol>
+            <div class="terminal">
+              <div class="codeTop"><span>PowerShell</span></div>
+              <pre><code>.\Buka-Konfigurasi.cmd</code></pre>
+            </div>
+            <p>
+              Jalankan perintah di bawah hanya setelah memastikan biaya nol. Uji
+              ini dapat menggunakan beberapa panggilan untuk dua skenario. Skrip
+              tidak membaca status penagihan akun Google.
+            </p>
+            <div class="terminal">
+              <div class="codeTop"><span>PowerShell</span></div>
+              <pre><code>npm.cmd run preview:gemini</code></pre>
+            </div>
+            <p>
+              Perbandingan harus selesai tanpa draf. Permintaan tawar balik
+              menghasilkan Rp29.000/kg dan estimasi Rp32.610.000. Jika
+              kalkulator mengambil alih karena model gagal, uji Gemini
+              menunjukkan <b>[PERIKSA]</b>.
+            </p>
+            <p>
+              Mulai ulang pratinjau setelah perubahan profil. Di
+              <b>Proses Pande → Detail teknis agen</b>, periksa model, jumlah
+              panggilan dan langkahnya. Saat batas layanan tercapai, Pande
+              menjelaskan alasan pemakaian kalkulator lokal. Jangan masukkan
+              informasi pribadi karena pesan dapat dikirim ke penyedia model.
+            </p>
+            <label class="mark"
+              ><input type="checkbox" />Gemini menuntaskan dua skenario dengan
+              kuota gratis.</label
+            >
+          </section>
+          <section class="panel" id="supabase">
+            <div class="overline">04 &nbsp; / &nbsp; Database dan login</div>
+            <h2 id="server">Periksa penyimpanan dan akun</h2>
+            <p>
+              Proyek PanenDeal di Singapura sudah disiapkan. Server mengakses
+              PostgreSQL menggunakan fungsi <code>panendeal</code>. Kode
+              peramban tidak menerima kunci server. Lima tabel menggunakan
+              keamanan tingkat baris (RLS) dan akses langsung klien dicabut.
+            </p>
+            <div class="terminal">
+              <div class="codeTop"><span>PowerShell</span></div>
+              <pre><code>Invoke-RestMethod -Uri 'http://127.0.0.1:3145/api/health'
+npm.cmd run preview:check</code></pre>
+            </div>
+            <p>
+              Harapkan <code>ok = True</code> dan pemeriksaan database berhasil.
+              Pemeriksaan menguji <code>pd_users</code>,
+              <code>pd_sessions</code>, <code>pd_prices</code>,
+              <code>pd_deals</code>, <code>pd_receipts</code> dan pemicu
+              penguncian.
+            </p>
+            <p>
+              <b>Uji akun pribadi.</b> Buka
+              <a href="http://127.0.0.1:3145/register">Daftar gratis</a> dengan
+              alamat email milik tim. Ikuti konfirmasi email jika diminta.
+              Masuk, catat panen fiktif, keluar dan masuk kembali untuk
+              memeriksa riwayat.
+            </p>
+            <p>
+              Uji otomatis memakai dua akun sementara yang sudah dikonfirmasi.
+              Alur penerimaan email masih perlu diuji dengan kotak masuk milik
+              tim. Sebelum mengundang pengguna, cocokkan
+              <a href="https://supabase.com/docs/guides/auth/redirect-urls"
+                >Site URL dan alamat pengalihan Auth</a
+              >
+              dengan aplikasi.
+            </p>
+            <label class="mark"
+              ><input type="checkbox" />Akun saya berhasil masuk kembali dan
+              data panen tersedia.</label
+            >
+          </section>
+          <section class="panel" id="pdf">
+            <div class="overline">05 &nbsp; / &nbsp; Arsip privat</div>
+            <h2>Uji akses nota dua akun</h2>
+            <p>
+              Bucket <code>panendeal-nota</code> sudah dibuat privat dan
+              dibatasi untuk PDF maksimum 2 MiB per objek. Uji dua akun sintetis
+              berhasil. Jika perlu mengulangi sendiri, gunakan dua profil
+              peramban dan dua akun uji yang berbeda.
+            </p>
+            <ol>
+              <li>
+                Pastikan pemeriksaan bucket privat berhasil. Gunakan akun
+                terdaftar A. Sesi demo melewati penyimpanan cloud.
+              </li>
+              <li>
+                Buat tawar balik dan kesepakatan fiktif. Unduh PDF tawar balik
+                serta nota. Periksa langsung di Storage bahwa keduanya
+                tersimpan. Aplikasi juga dapat membuat PDF saat diunduh ketika
+                Storage gagal.
+              </li>
+              <li>
+                Salin tautan nota aplikasi dari akun A. Dalam profil peramban
+                lain, masuk dengan akun uji B. Pastikan riwayat A tidak terlihat
+                dan tautan nota A tidak memberikan PDF. Hentikan rencana rilis
+                jika berkas dapat dibuka oleh B.
+              </li>
+            </ol>
+            <label class="mark"
+              ><input type="checkbox" />Kedua PDF tersimpan privat dan akses
+              akun lain ditolak.</label
+            >
+          </section>
+          <section class="panel" id="hosting">
+            <div class="overline">06 &nbsp; / &nbsp; Opsional · publikasi</div>
+            <h2>Siapkan pratinjau Vercel</h2>
+            <p>
+              Gunakan hanya akun gratis dengan pembatasan akses pratinjau yang
+              sudah diverifikasi. Periksa akses repositori, biaya, batas
+              penggunaan, pencadangan, pembatasan permintaan dan retensi data.
+              Siapkan lingkungan pengujian terpisah dari produksi.
+            </p>
+            <ol>
+              <li>
+                Periksa kode di salinan uji. Jalankan perintah di bawah sebelum
+                menerbitkan versi pratinjau.
+              </li>
+            </ol>
+            <div class="terminal">
+              <div class="codeTop"><span>PowerShell</span></div>
+              <pre><code>npm.cmd run check
+npm.cmd test
+npm.cmd run build</code></pre>
+            </div>
+            <ol start="2">
+              <li>
+                Gunakan repositori privat tim dengan
+                <code>.gitignore</code> aktif. Pastikan <code>.env.local</code>,
+                <code>.panen</code>, log, hasil uji dan ZIP tidak ikut diunggah.
+                Ikuti
+                <a href="https://vercel.com/docs/frameworks/full-stack/nextjs"
+                  >panduan Next.js di Vercel</a
+                >.
+              </li>
+              <li>
+                Di
+                <a
+                  href="https://vercel.com/docs/environment-variables/managing-environment-variables"
+                  >Environment Variables</a
+                >, pilih lingkungan Preview. Gunakan mode Edge dengan
+                <code>SUPABASE_URL</code>,
+                <code>SUPABASE_PUBLISHABLE_KEY</code>,
+                <code>PANENDEAL_EDGE_KEY</code> dan
+                <code>SUPABASE_ATTACHMENT_BUCKET</code> sebagai variabel server.
+                Kosongkan <code>DATABASE_URL</code> dan
+                <code>SUPABASE_SECRET_KEY</code>. Isi
+                <code>APP_URL</code> dengan alamat HTTPS persis untuk aplikasi
+                di lingkungan itu, tanpa jalur. Gunakan domain stabil bila
+                tersedia.
+              </li>
+              <li>
+                Perbarui URL Auth proyek uji. Bila alamat baru diketahui sesudah
+                deploy, perbarui pengaturan lalu deploy ulang. Periksa akses
+                halaman, <code>/api/health</code>, akun uji, pengiriman
+                internal, riwayat dan akses PDF dua akun di domain tersebut.
+              </li>
+              <li>
+                Uji URL memakai peramban tanpa sesi. Akses harus membutuhkan
+                autentikasi. Jangan menerbitkan ke Production.
+              </li>
+            </ol>
+            <label class="mark"
+              ><input type="checkbox" />Tim sudah menguji pratinjau pada domain
+              HTTPS.</label
+            >
+          </section>
+          <section id="bantuan" class="panel">
+            <div class="overline">Pemecahan masalah</div>
+            <h2>Kembali ke demo lokal</h2>
+            <p>
+              Hentikan server 3145 dengan <kbd>Ctrl+C</kbd>. Buka kembali folder
+              asli di OneDrive, periksa <code>npm.cmd run cloud:plan</code>,
+              lalu jalankan <code>npm.cmd run dev</code> jika server 3140
+              berhenti. Gunakan profil peramban demo. Data demo lokal dan cloud
+              tetap terpisah. Menghentikan server tidak menghapus layanan atau
+              menghentikan biaya penyedia.
+            </p>
+            <details>
+              <summary>Terminal tidak menemukan .env.local</summary>
+              <p>
+                Ini wajar untuk demo tanpa kunci. Untuk pratinjau Supabase,
+                periksa keberadaan profil Windows di tahap 02. Variabel
+                lingkungan terminal dapat mendahului nilai berkas. Mulai ulang
+                server setelah mengedit konfigurasi. Hindari mencetak nilai
+                rahasia.
+              </p>
+            </details>
+            <details>
+              <summary>Gemini kembali ke kalkulator lokal</summary>
+              <p>
+                Periksa akses serta ID model, kunci, jaringan, kuota dan batas
+                waktu analisis 15 detik. Jika kuota habis atau mendapat HTTP
+                429, tunggu sesuai petunjuk penyedia. Verifikasi ulang dengan
+                data sintetis saat kuota tersedia.
+              </p>
+            </details>
+            <details>
+              <summary>Database gagal atau login tidak berhasil</summary>
+              <p>
+                Untuk HTTP 503 periksa URI, pengodean kata sandi dan hak peran
+                database. Jika login gagal, periksa pasangan URL dan publishable
+                key serta status konfirmasi email. Bila muncul HTTP 409 saat
+                menyimpan, muat ulang dan periksa perubahan terbaru sebelum
+                mengulangi tindakan.
+              </p>
+            </details>
+            <details>
+              <summary>PDF terunduh tetapi arsip kosong</summary>
+              <p>
+                Gunakan akun terdaftar. Periksa nama bucket, kunci server,
+                pembatasan PDF dan izin. Jalankan
+                <code>npm.cmd run preview:check</code>. Pertahankan bucket
+                privat dan periksa objek setelah mengunduh ulang.
+              </p>
+            </details>
+            <details>
+              <summary>Kunci telanjur dibagikan</summary>
+              <p>
+                Cabut atau ganti kunci di penyedia layanan. Perbarui semua
+                lingkungan yang menggunakannya, tinjau log penggunaan dan
+                periksa apakah rahasia masuk ke riwayat repositori atau
+                sinkronisasi.
+              </p>
+            </details>
+          </section>
+        </main>
+      </div>
+      <footer>
+        <span>PanenDeal &nbsp;·&nbsp; Panduan tim</span
+        ><a href="#atas">Kembali ke atas ↑</a>
+      </footer>
+    </div>
+    <script>
+      const $ = (s) => document.querySelector(s);
+      const all = (s) => Array.from(document.querySelectorAll(s));
+      const marks = all(".mark input");
+      const nav = all("nav a");
+      const sections = nav.map((a) => $(a.hash));
+      const key = "panendeal-guide-v1";
+      let saved = {};
+      try {
+        saved = JSON.parse(localStorage.getItem(key)) || {};
+      } catch {}
+      function render() {
+        const n = marks.filter((m) => m.checked).length;
+        $("progress").value = n;
+        $("#count").textContent = n + " dari " + marks.length;
+        marks.forEach((m, i) => nav[i].classList.toggle("done", m.checked));
+      }
+      marks.forEach((m) => {
+        const name = m.closest("section").id;
+        m.checked = saved[name] === true;
+        m.addEventListener("change", () => {
+          render();
+          try {
+            localStorage.setItem(
+              key,
+              JSON.stringify(
+                Object.fromEntries(
+                  marks.map((input) => [
+                    input.closest("section").id,
+                    input.checked,
+                  ]),
+                ),
+              ),
+            );
+          } catch {
+            $("#hint").textContent =
+              "Centang hanya tersedia selama halaman ini terbuka.";
+          }
+        });
+      });
+      render();
+      function highlight() {
+        let active =
+          sections.filter(
+            (s) => s.getBoundingClientRect().top <= innerHeight * 0.3,
+          ).length - 1;
+        if (
+          window.scrollY + innerHeight >=
+          document.documentElement.scrollHeight - 1
+        )
+          active = sections.length - 1;
+        nav.forEach((a, i) =>
+          i === Math.max(0, active)
+            ? a.setAttribute("aria-current", "location")
+            : a.removeAttribute("aria-current"),
+        );
+      }
+      highlight();
+      window.addEventListener("scroll", highlight, { passive: true });
+      window.addEventListener("resize", highlight);
+      all(".terminal").forEach((area, i) => {
+        const code = area.querySelector("code");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("aria-live", "polite");
+        button.textContent = "Salin";
+        button.title = "Salin blok " + (i + 1);
+        let timer;
+        button.addEventListener("click", async () => {
+          clearTimeout(timer);
+          try {
+            await navigator.clipboard.writeText(code.textContent);
+            button.textContent = "Tersalin";
+          } catch {
+            const range = document.createRange();
+            range.selectNodeContents(code);
+            const selected = window.getSelection();
+            selected.removeAllRanges();
+            selected.addRange(range);
+            button.textContent = "Tekan Ctrl+C";
+          }
+          timer = setTimeout(() => (button.textContent = "Salin"), 2800);
+        });
+        area.querySelector(".codeTop").append(button);
+      });
+      $("#print").hidden = false;
+      $("#print").addEventListener("click", () => window.print());
+      let closed = [];
+      window.addEventListener("beforeprint", () => {
+        closed = all("details:not([open])");
+        closed.forEach((item) => (item.open = true));
+      });
+      window.addEventListener("afterprint", () =>
+        closed.forEach((item) => (item.open = false)),
+      );
+    </script>
+  </body>
+</html>

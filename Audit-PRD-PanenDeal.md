@@ -1,0 +1,59 @@
+# Audit fitur PanenDeal untuk demo GDGoC IPB
+
+**Keputusan** — Gunakan versi ini untuk latihan alur petani. Gunakan [bukti uji Gemini di Chrome](Bukti-Uji-Gemini.html) untuk mendemonstrasikan perbandingan dan penyusunan draf. Tampilkan asal harga, alat yang dipanggil, dan bukti keputusan petani.
+
+## Hasil pencocokan dengan PRD
+
+| Bagian PRD | Sudah tersedia dalam aplikasi | Yang masih perlu diselesaikan |
+|---|---|---|
+| §3 dan §6.3.A • Halaman publik | Bagian masalah, empat solusi, contoh hitung, empat langkah, FAQ, pendaftaran, demo, dan atribusi. Halaman utama dapat dibangun statis, sedangkan menu memeriksa sesi secara terpisah. | Ukur LCP pada URL publik dan perangkat sasaran. Uji indeks mesin pencari setelah publikasi. |
+| §4 dan §9.4 • Desain dan aksesibilitas | Navigasi desktop dan ponsel, tombol berlabel, dialog, contoh data, pose Pande dari aset pemilik dan tabel yang bisa digeser. | Belum ada aset khusus Pande membawa papan berhenti. Gerbang persetujuan memakai pose berpikir. Audit pembaca layar, kontras menyeluruh, Safari iOS dan Firefox belum selesai. |
+| §6.3.B • Akun | Login lokal, pendaftaran dengan provinsi dan nomor WhatsApp opsional, sesi demo terpisah, reset, pembatasan percobaan masuk. | Login Supabase lulus uji dua akun terkonfirmasi. Pengiriman email dan URL pengalihan Auth perlu diuji. Sesi aplikasi memakai cookie HttpOnly sendiri. Pembatasan permintaan masih per proses server. |
+| §6.2 dan §6.3.C • Panen dan tawaran | 7 komoditas, 1–10 tawaran per panen, hitung bersih, matriks biaya dan susut, penolakan serta pengaktifan kembali. Tawaran ditolak tetap tersimpan dalam batas sepuluh. | Sejumlah status diturunkan dari data tawaran, draf, dan keputusan. Skema enum lengkap pada PRD belum diterapkan. |
+| §6.3.D–E • Pande | Formulir atau pesan, konfirmasi isian yang belum jelas, analisis melalui AI SDK, enam alat, riwayat, simulasi, draf dan jejak proses. Pengiriman serta penguncian hanya dapat dijalankan petani. | Kedua skenario analisis telah lulus dengan Gemini 3.5 Flash-Lite. Uji ekstraksi pesan melalui Gemini secara terpisah. Pembacaan lokal mengenali pola terbatas, jadi angka tetap perlu diperiksa. Langkah agen belum ditampilkan secara langsung ketika sedang berjalan. |
+| §6.3.F–G • Persetujuan | Draf tersimpan, persetujuan pengiriman, POST ke penerima uji, draf WhatsApp, dua jenis PDF, penguncian permanen dan pencegahan transaksi ganda. | Webhook eksternal dibatasi ke tujuan HTTPS yang diatur pengelola. Tujuan bebas per akun, validasi DNS terhadap alamat privat dan event opsional `deal.confirmed` belum ada. Bucket privat Supabase berhasil menyimpan kedua PDF dan aplikasi menolak akses silang. |
+| §6.3.H • Riwayat | Sepuluh transaksi per halaman dengan filter komoditas dan hasil negosiasi. Tersedia tautan nota, riwayat aktivitas, dan inspektor pengiriman. | Ringkasan audit dibuka melalui halaman panen. Batas 50 berlaku untuk tanda terima sandbox dan tampilan inspektor. Jurnal panen disimpan terpisah dalam dokumen akun. |
+| §7 • Harga dan validasi | Bobot dua desimal, rupiah bulat, biaya penjualan, target penyama, ambang pasar bersyarat dan pembulatan usulan. | Umpan provinsi harus disediakan dalam format yang didokumentasikan di README. Arsip nasional tidak menentukan kewajaran harga lokal. |
+| §8–10 • Basis data dan infrastruktur | SQLite lokal dan PostgreSQL, tabel kesepakatan dengan kunci gabungan, pemeriksaan pemilik, revisi atomik, RLS PostgreSQL, metadata dan pemeriksaan layanan. | Penyimpanan profil, tawaran, persetujuan dan jejak agen masih berbasis JSON per akun. Belum ada normalisasi penuh Drizzle, kebijakan per tabel berbasis `auth.uid()`, CSP ketat atau deployment Vercel. Sebagian aksi menggunakan satu rute `/api/panen`. |
+
+## Hal yang paling penting sebelum lomba
+
+1. **Tampilkan jejak kedua analisis.** Pada uji sintetis, perbandingan berhenti tanpa draf. Tawar balik menghasilkan draf yang menunggu persetujuan. Gunakan port 3140 untuk memperlihatkan mode lokal tanpa kuota.
+2. **Validasi pendaftaran email.** Pastikan email konfirmasi Supabase tiba di kotak masuk tim dan tautannya mengarah ke aplikasi. Login ulang dan pemisahan akses PDF sudah diuji dengan dua akun terkonfirmasi.
+3. **Verifikasi data pasar.** Cocokkan satu respons provinsi dengan sumber berizin, tanggal, tingkat produsen, satuan, komoditas, mutu, dan dasar biayanya. [Arsip Bapanas Agustus 2026, halaman 21](https://data.badanpangan.go.id/nfs_storage/public/publication/documents/1796616639.pdf#page=21) tetap diberi label historis. Jangan menyebutnya harga hari ini.
+4. **Uji hosting.** Verifikasi URL HTTPS, origin webhook internal, unduhan, dua persetujuan, akses ponsel, pemulihan saat batas layanan terlampaui dan performa pada jaringan seluler. Pertahankan sistem uji internal sebagai tujuan bawaan demo.
+5. **Validasi dengan calon pengguna.** Amati apakah petani memahami selisih perbandingan, arti susut dan keputusan yang akan diambil. Catat waktu dan kesulitan. Angka simulasi belum membuktikan peningkatan pendapatan di lapangan.
+
+## Alur pengecekan singkat
+
+- Buka **Coba Demo Gratis → Cabai Merah Keriting → Bandingkan rincian**. Bu Sari unggul Rp930.000 dibanding tawaran awal Pak Hendra.
+- Perhatikan susut 60 kg milik Pak Hendra. Nilainya Rp1.680.000. Sisa bobot 1.140 kg dikalikan harga lalu dikurangi ongkir dan kemasan Rp450.000. Hasilnya Rp31.470.000. Nilai susut sudah tercermin dalam bobot yang dibayar.
+- Pilih Pak Hendra. Tanpa perubahan ongkir, harga minimum untuk menyamai Bu Sari adalah Rp28.816/kg. Bila ongkir ditanggung pembeli, angka menjadi Rp28.509/kg.
+- Kembali ke syarat awal, siapkan draf Rp29.000/kg dan periksa keputusan persetujuan. Setelah POST uji, catat contoh balasan pengepul secara manual. Konfirmasi kesepakatan akhir hanya setelah syarat benar.
+- Pada simulasi ini, Rp32.610.000 berarti Rp1.140.000 di atas tawaran awal Pak Hendra atau Rp210.000 di atas tawaran Bu Sari. Kedua selisih memakai pembanding berbeda.
+- Ulangi dengan penolakan satu tawaran dan dengan pesan yang berisi komisi dalam persen. Periksa bahwa draf lama dibatalkan, komisi meminta total rupiah, dan tidak ada pengiriman otomatis.
+
+## Bukti uji integrasi Supabase
+
+[Buka pratinjau yang terhubung ke Supabase](http://127.0.0.1:3145/) atau gunakan [panduan peluncuran](Panduan-Cloud-PanenDeal.html#salinan). Web berjalan di komputer pemilik. Proyek Supabase Singapura menyediakan database, autentikasi dan arsip privat. Versi SQLite tetap tersedia di port 3140.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Build produksi dan TypeScript | Lulus. |
+| Pengujian otomatis | 24 lulus, termasuk operasi Edge dan simulasi kegagalan model. |
+| Chrome dengan PostgreSQL Supabase | 10 skenario lulus. Satu skenario khusus akun SQLite dilewati. Tiga ukuran layar panduan dan satu uji pemisahan sesi dua server lulus terpisah. |
+| Database dan fungsi Edge | Migrasi lima tabel dan pemicu aktif. Akses klien langsung dicabut. Permintaan tanpa kunci server menerima 403. Nama operasi di luar daftar ditolak. Pemeriksaan Supabase mencatat RLS tanpa kebijakan klien sebagai informasi. |
+| Auth dan Storage nyata | Dua akun sintetis terkonfirmasi berhasil masuk. Usulan Rp29.000/kg diterima penerima internal. Transaksi terkunci Rp32.610.000 dan dua jenis PDF tersimpan di bucket privat. Akun B menerima 404 untuk kedua dokumen milik A. Nota A tersedia setelah login ulang. |
+| Pembersihan uji | Dua akun terkonfirmasi dan dua PDF uji dihapus. Operasi sementara untuk data uji dinonaktifkan dan diverifikasi dengan 404. Sesi demo Chrome memakai kebijakan kedaluwarsa demo biasa. |
+| Gemini melalui Chrome | Lulus dalam mode AI_AGENT. Perbandingan memerlukan 2 panggilan model (3.694 ms). Penyusunan draf memerlukan 3 panggilan model (2.751 ms). Tidak ada pengiriman atau penguncian. Durasi merupakan satu pengamatan per skenario. |
+| Belum diverifikasi | Pendaftaran melalui kotak masuk nyata, ekstraksi pesan dengan Gemini, umpan harga provinsi, webhook pihak ketiga dan pratinjau Vercel terbatas. |
+
+## Bukti uji pada audit sebelumnya
+
+| Pemeriksaan | Hasil lokal |
+|---|---|
+| `npm run check` dan `npm run build` | Lulus. Rute publik utama dibuat statis. |
+| `npm test` | 15 lulus. Mencakup perhitungan, klarifikasi, pembatasan instruksi, harga, kegagalan layanan dan pemanggilan alat dengan model tiruan. |
+| `npm run e2e` dengan `PD_ACCOUNT_TEST=local` | 11 lulus di Chrome dengan server produksi lokal dan SQLite uji. Mencakup alur 1366 dan 390 piksel, halaman publik 1440 dan 360 piksel, akun, persetujuan, riwayat dan dua dokumen PDF. |
+| `node --test tests/storage.test.mjs` | 1 lulus dengan server tiruan lokal. |
+| PostgreSQL dan layanan eksternal | PostgreSQL lokal sudah diuji di iterasi sebelumnya. Rangkaian browser terbaru memakai SQLite. Tidak ada pengujian langsung ke Gemini, Supabase cloud, data harga provinsi, webhook eksternal atau Vercel pada iterasi ini. |
