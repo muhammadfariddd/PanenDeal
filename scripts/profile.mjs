@@ -16,6 +16,12 @@ const commands = {
     "3145",
   ],
   check: ["scripts/cloud.mjs"],
+  prices: [
+    "--import",
+    "tsx",
+    "scripts/sync-prices.ts",
+    ...process.argv.slice(3),
+  ],
   plan: ["scripts/plan.mjs"],
   gemini: ["--import", "tsx", "scripts/pande-check.ts", "--gemini"],
 };
@@ -75,7 +81,15 @@ try {
   process.exit(1);
 }
 const env = { ...process.env };
-for (const field of fields) env[field] = profile[field] || "";
+const priceKeys = new Set([
+  "SUPABASE_URL",
+  "SUPABASE_PUBLISHABLE_KEY",
+  "PANENDEAL_EDGE_KEY",
+]);
+for (const field of fields) {
+  if (mode === "prices" && !priceKeys.has(field)) delete env[field];
+  else env[field] = profile[field] || "";
+}
 const proc = spawn(process.execPath, commands[mode], {
   env,
   stdio: "inherit",

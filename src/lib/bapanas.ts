@@ -3,6 +3,8 @@ import { type Batch, type Market, dateInput } from "./domain";
 import { archive, feedSchema, validatePrice } from "./market";
 import {
   fetchPanel,
+  panelKey,
+  priceTTL as sixHours,
   observation,
   panelMarket,
   producerRegions,
@@ -13,7 +15,6 @@ import snapshot from "./panel-snapshot.json";
 import { query } from "./db";
 
 type Query = typeof query;
-const sixHours = 6 * 60 * 60 * 1000;
 const retryAfter = 5 * 60 * 1000;
 const stored: Record<string, Prices> = snapshot.regions;
 export function priceProvider() {
@@ -95,7 +96,7 @@ async function panelPrice(b: Batch, db: Query, fetcher: typeof fetch) {
   const region = b.province || "";
   if (!region || !producerRegions[region]) return priceFallback(b, "region");
   // A single response contains all monitored crops. Never include farmer or offer details in this key.
-  const key = "panel:v1:" + producerRegions[region];
+  const key = panelKey(region);
   const entry = await cached(db, key);
   function select(
     record: PanelResult,

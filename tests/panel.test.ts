@@ -211,3 +211,41 @@ test("Cadangan memiliki sumber provinsi per komoditas dan tanggal yang valid", (
   assert.equal(local.source, "archive");
   assert.equal(marketVerdict(local, 24000), null);
 });
+test("Sinkronisasi cache hanya menyimpan harga positif, memeriksa hasil dan mempertahankan data yang lebih baru", async () => {
+  const { syncRegion } = await import("../scripts/sync-prices");
+  let content = "",
+    writes = 0,
+    expiry = 0;
+  const db = async (sql: string, values: (string | number)[]) => {
+    assert.equal(values[0], "panel:v1:15");
+    if (sql.startsWith("insert")) {
+      writes++;
+      content = String(values[1]);
+      expiry = Number(values[2]);
+      return [];
+    }
+    return content ? [{ content }] : [];
+  };
+  const run = (data: unknown[]) =>
+    syncRegion("Jawa Timur", db, async () =>
+      Response.json({ ...payload, data }),
+    );
+  await run([]);
+  assert.equal(writes, 0);
+  assert.match(
+    await run([{ ...chili, today: 41000 }, paddy]),
+    /2 harga tersimpan/,
+  );
+  assert.equal(expiry - JSON.parse(content).fetched, 21600000);
+  assert.equal(JSON.parse(content).prices[batch.crop].price, 41000);
+  await run([chili, paddy]);
+  await run([paddy]);
+  await assert.rejects(() =>
+    syncRegion(
+      "Jawa Timur",
+      db,
+      async () => new Response(null, { status: 503 }),
+    ),
+  );
+  assert.equal(writes, 1);
+});

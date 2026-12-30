@@ -147,6 +147,18 @@ Buka **Coba Demo Gratis → Cabai Merah Keriting → Proses Pande**. Panel menam
 
 Aplikasi menyertakan harga nasional tujuh komoditas dari [publikasi Bapanas bulan Agustus 2026, halaman 21](https://data.badanpangan.go.id/nfs_storage/public/publication/documents/1796616639.pdf#page=21). Contohnya, cabai merah keriting Rp26.496/kg. Arsip hanya memberi konteks historis. Harga gabah kering giling pada tabel tersebut berada di tingkat penggilingan.
 
+#### Sinkronisasi manual sebelum demo
+
+Fungsi Vercel menggunakan satu region Singapura (`sin1`) dekat basis data Supabase. Jika Panel Harga tidak dapat diakses dari server, sinkronkan dari komputer Windows yang memiliki profil PanenDeal. Pastikan layanan Bapanas bisa diakses dari komputer tersebut.
+
+```powershell
+npm.cmd run prices:sync -- "Jawa Timur" "Jawa Barat"
+```
+
+Tanpa nama provinsi, perintah memeriksa semua wilayah produsen yang didukung. Perintah mengambil data publik langsung dari Panel Harga, memvalidasinya, menyimpan hasil ke cache `pd_prices` melalui fungsi Edge, lalu membaca ulang hasilnya. Wilayah tanpa harga valid dilewati. Cache aktif yang lebih baru atau lebih lengkap dipertahankan. Tidak ada perubahan pada akun, transaksi, dan hak akses pengguna. Kunci server hanya digunakan pada koneksi ke Supabase.
+
+Cache berlaku enam jam sejak data diambil. Waktu pengambilan berbeda dari tanggal observasi harga. Tidak ada tugas terjadwal. Setelah cache habis, kunjungan berikutnya memicu permintaan dari Vercel. Apabila gagal, kartu harga kembali menampilkan arsip bertanggal.
+
 #### Alternatif penyedia dengan format khusus
 
 Jika `BAPANAS_FEED_URL` berupa URL HTTPS, server memanggil penyedia tersebut dengan parameter `crop`, `province` dan `level=PRODUCER`. Penyedia berizin perlu memetakan responsnya ke bentuk berikut. Contoh ini data uji.

@@ -9,7 +9,13 @@ import {
 
 // Internal Panel Harga IDs, not the BPS province codes. Only provinces marked
 // is_produsen=y at https://api-panelhargav2.badanpangan.go.id/api/provinces?search=
-type Province = Exclude<Batch["province"], undefined | "">;
+export type Province = Exclude<Batch["province"], undefined | "">;
+export const priceTTL = 6 * 60 * 60 * 1000;
+export function panelKey(region: Province) {
+  const id = producerRegions[region];
+  if (!id) throw Error("Wilayah tidak terpantau");
+  return "panel:v1:" + id;
+}
 export const producerRegions: Partial<Record<Province, number>> = {
   Aceh: 1,
   "Sumatera Utara": 2,
