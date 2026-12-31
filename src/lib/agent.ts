@@ -97,7 +97,7 @@ export async function extract(
   return finalizeReading(message, modelId, readings[0]);
 }
 
-import { producerPrice } from "./bapanas";
+import { priceFallback, producerPrice } from "./bapanas";
 import { period, marketVerdict, priceSource, benchmarkGuide } from "./market";
 import type { LanguageModel } from "ai";
 type FallbackReason = NonNullable<Trace["fallbackReason"]>;
@@ -169,6 +169,25 @@ export function counterDecision(
   };
 }
 
+// Stop waiting on read-only dependencies when the analysis budget runs out.
+// Never race saves or approvals. They must finish with an explicit result.
+async function withinBudget<T>(
+  work: Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  let cancel: () => void;
+  const expired = new Promise<never>((_, reject) => {
+    cancel = () => reject(signal.reason);
+    if (signal.aborted) cancel();
+    else signal.addEventListener("abort", cancel, { once: true });
+  });
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    signal.removeEventListener("abort", cancel!);
+  }
+}
+
 export async function analyze(
   user: Workspace,
   b: Batch,
@@ -181,7 +200,16 @@ export async function analyze(
   {
     progress,
     localOnly = false,
-  }: { progress?: OnProgress; localOnly?: boolean } = {},
+    readPrice = producerPrice,
+    modelBudget = AbortSignal.timeout(6000),
+    priceBudget = AbortSignal.timeout(4000),
+  }: {
+    progress?: OnProgress;
+    localOnly?: boolean;
+    readPrice?: (batch: Batch) => ReturnType<typeof producerPrice>;
+    modelBudget?: AbortSignal;
+    priceBudget?: AbortSignal;
+  } = {},
 ): Promise<Trace & { id: string }> {
   const start = Date.now();
   const steps: Trace["steps"] = [];
@@ -193,7 +221,12 @@ export async function analyze(
     .sort((x, y) => y.deal!.at - x.deal!.at)
     .slice(0, 5);
   let market: Trace["market"], draft: Trace["draft"];
-  let lookup: ReturnType<typeof producerPrice> | undefined;
+  // Every plan needs a price. Start the lookup alongside model selection
+  // and reuse it if the model fails partway through the plan.
+  const lookup = withinBudget(
+    Promise.resolve().then(() => readPrice(b)),
+    priceBudget,
+  ).catch(() => priceFallback(b, "unavailable"));
   let decision: Decision | undefined;
   const record = (
     tool: AgentTool,
@@ -209,7 +242,7 @@ export async function analyze(
   const handlers = {
     get_bapanas_producer_price: async () => {
       const t = Date.now();
-      market = await (lookup ??= producerPrice(b));
+      market = await lookup;
       const verdict = marketVerdict(market, c.per);
       return record(
         "get_bapanas_producer_price",
@@ -376,7 +409,7 @@ export async function analyze(
         });
       const response = await generateText({
         model: model ?? google(modelId),
-        abortSignal: AbortSignal.timeout(15000),
+        abortSignal: modelBudget,
         // Don't spend another model call on a closing message after the tools finish.
         stopWhen: [
           isStepCount(5),
@@ -421,7 +454,9 @@ export async function analyze(
         // Every generation consumes its own slot. Never call the provider if
         // the shared counter is unavailable, even partway through an analysis.
         prepareStep: async () => {
-          blocked = await modelBlock(reserve);
+          modelBudget.throwIfAborted();
+          blocked = await withinBudget(modelBlock(reserve), modelBudget);
+          modelBudget.throwIfAborted();
           if (blocked) throw new Error("Model budget");
           calls++;
           mode = "gemini";
@@ -449,7 +484,7 @@ export async function analyze(
         return { ...report(modelId, note), modelCalls: response.steps.length };
       }
     } catch (e) {
-      reason = blocked ?? failureReason(e);
+      reason = blocked ?? (modelBudget.aborted ? "TIMEOUT" : failureReason(e));
     }
     await Promise.allSettled(started.values());
     steps.length = 0;

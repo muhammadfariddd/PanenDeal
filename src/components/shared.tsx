@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { readAnalysis, streamType, type OnProgress } from "@/lib/progress";
 import Image from "next/image";
 import { ArrowRight, LoaderCircle, Menu, X } from "lucide-react";
@@ -148,7 +148,31 @@ export function consumeEmailReturn() {
   return error ? "error" : "login";
 }
 
+// Native details already handles Enter and Space. Escape closes the
+// innermost disclosure before the enclosing dialog can be dismissed.
+export function useDisclosureEscape() {
+  useEffect(() => {
+    function onEscape(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.key !== "Escape" ||
+        !(event.target instanceof Element)
+      )
+        return;
+      const section = event.target.closest<HTMLDetailsElement>("details[open]");
+      if (!section || event.target.closest("select")) return;
+      event.preventDefault();
+      section.open = false;
+      section.querySelector<HTMLElement>(":scope > summary")?.focus();
+    }
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, []);
+}
 export function Navbar() {
+  useDisclosureEscape();
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLElement>(null);
   const [signed, setSigned] = useState(false);
   useEffect(() => {
     // Older confirmation emails can still return to the Site URL.
@@ -170,11 +194,33 @@ export function Navbar() {
     };
   }, []);
   const [open, toggle] = useState(false);
+  useEffect(() => {
+    if (open) menu.current?.querySelector("a")?.focus({ preventScroll: true });
+  }, [open]);
   return (
-    <header className="top">
+    <header
+      className="top"
+      onBlur={(event) => {
+        if (open && !event.currentTarget.contains(event.relatedTarget))
+          toggle(false);
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          event.preventDefault();
+          toggle(false);
+          toggleButton.current?.focus();
+        }
+      }}
+    >
       <div className="wrap bar">
         <Brand />
-        <nav className={open ? "show" : ""} onClick={() => toggle(false)}>
+        <nav
+          id="menu-utama"
+          aria-label="Navigasi utama"
+          ref={menu}
+          className={open ? "show" : ""}
+          onClick={() => toggle(false)}
+        >
           <a href="#masalah">Masalah</a>
           <a href="#solusi">Solusi</a>
           <a href="#cara-kerja">Cara Kerja</a>
@@ -199,6 +245,8 @@ export function Navbar() {
             </>
           )}
           <button
+            ref={toggleButton}
+            aria-controls="menu-utama"
             aria-label="Menu utama"
             className="icon onlySmall"
             aria-expanded={open}

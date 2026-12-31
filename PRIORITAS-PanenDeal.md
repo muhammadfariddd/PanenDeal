@@ -14,13 +14,13 @@
 ### Hasil pengujian lokal pada 31 Desember 2026
 
 - Pemeriksaan TypeScript dan build produksi berhasil. Beranda tetap statis.
-- Sebanyak 67 tes unit dan integrasi lulus. Lima tes khusus pengiriman mencakup persyaratan URL, IP privat dan campuran, koneksi ke alamat terverifikasi, pengalihan, pemeriksaan ulang serta batas waktu DNS.
-- Sebanyak 24 skenario Chrome lulus, termasuk [perubahan status harga](tests/price.spec.ts) ketika batas waktu terlewati pada halaman yang tetap terbuka. Delapan pemuatan halaman dinamis menghasilkan delapan nonce berbeda tanpa pelanggaran CSP atau kesalahan JavaScript pada skenario pemeriksaan. Percobaan awal mencatat sembilan peringatan karena Zod memeriksa dukungan pembuatan kode dinamis. Konfigurasi `jitless` di peramban menghilangkan peringatan tanpa menambahkan izin `unsafe-eval` ke produksi.
+- Sebanyak 69 tes unit dan integrasi lulus. Lima tes khusus pengiriman mencakup persyaratan URL, IP privat dan campuran, koneksi ke alamat terverifikasi, pengalihan, pemeriksaan ulang serta batas waktu DNS.
+- Sebanyak 27 skenario Chrome lulus, termasuk [perubahan status harga](tests/price.spec.ts) ketika batas waktu terlewati pada halaman yang tetap terbuka. Delapan pemuatan halaman dinamis menghasilkan delapan nonce berbeda tanpa pelanggaran CSP atau kesalahan JavaScript pada skenario pemeriksaan. Percobaan awal mencatat sembilan peringatan karena Zod memeriksa dukungan pembuatan kode dinamis. Konfigurasi `jitless` di peramban menghilangkan peringatan tanpa menambahkan izin `unsafe-eval` ke produksi.
 - Uji memakai SQLite, sesi demo, penerima internal serta simulasi DNS dan HTTPS. Hasil ini tidak mencakup koneksi ke penerima webhook pihak ketiga, akun produksi atau panggilan Gemini sungguhan.
 
 ### Uji Gemini terpisah pada 31 Desember 2026
 
-Lima panggilan `gemini-3.5-flash-lite` dengan masukan fiktif memerlukan 489–4.810 ms untuk ekstraksi. Setiap pesan memakai satu panggilan dan berhenti di pratinjau. [Rincian uji](Audit-PRD-PanenDeal.md) memuat hasil tiap pesan. Waktu analisis penuh dan waktu persetujuan masih perlu diukur.
+Lima panggilan `gemini-3.5-flash-lite` dengan masukan fiktif memerlukan 489–4.810 ms untuk ekstraksi. Setiap pesan memakai satu panggilan dan berhenti di pratinjau. [Rincian uji](Audit-PRD-PanenDeal.md) memuat hasil tiap pesan. [Pengukuran analisis dan persetujuan](tests/response-time.spec.ts) memakai skenario terpisah.
 
 ## Sebelum demonstrasi
 
@@ -28,8 +28,18 @@ Lima panggilan `gemini-3.5-flash-lite` dengan masukan fiktif memerlukan 489–4.
 
 | Urutan | Kekurangan dan dampak | Kriteria selesai |
 |---|---|---|
-| 5 | **Waktu respons dan uji lapangan** · §4, §9.2–9.4. Uji Chrome otomatis belum mengukur pengalaman petani pada ponsel nyata. | Catat waktu analisis dan eksekusi persetujuan terpisah pada akses pertama serta akses berulang. Bandingkan dengan target PRD di bawah 8 detik dan 5 detik. Uji keyboard, pembaca layar, dikte, penolakan mikrofon, serta pelafalan nominal pada perangkat sasaran. |
+| 5 | **Waktu respons dan uji lapangan** · §4, §9.2–9.4. Dua putaran lokal memenuhi target. [Pemeriksaan Chrome](tests/accessibility.spec.ts) mencakup navigasi keyboard, fokus dan ukuran kontrol pada 13 tampilan. | Ulangi pengukuran di Vercel, identifikasi apakah Gemini atau kalkulator lokal yang menjawab, lalu periksa pengalaman pada perangkat nyata menggunakan daftar di bawah. |
 | 6 | **Bukti lomba dan rencana cadangan** · §6.3.E–H. Demo bergantung pada jaringan, data contoh dan kuota. | Latih satu alur lengkap dari pesan sampai nota. Perlihatkan jejak alat, persetujuan pertama, tanda terima internal, persetujuan akhir, PDF dan riwayat. Ulangi dengan mode lokal serta arsip, lalu beri label yang jelas pada bukti tiap mode. |
+
+### Sisa pemeriksaan di ponsel fisik
+
+Gunakan sesi demo dan data fiktif. Catat jenis ponsel, peramban, jaringan, pengaturan ukuran huruf serta hasil tiap langkah. Pisahkan pengukuran Wi-Fi dan seluler. Jangan merekam data pribadi.
+
+- [ ] Dengan TalkBack di Android atau VoiceOver di iPhone, buka FAQ lalu masuk ke demo. Periksa urutan fokus, judul dialog, status pilihan pengepul, dan pengumuman proses Pande.
+- [ ] Aktifkan ukuran huruf yang lebih besar. Pastikan nominal panjang, tombol konfirmasi dan kolom terakhir bisa terlihat saat papan ketik terbuka.
+- [ ] Tolak akses mikrofon dan cek bahwa teks lama tetap ada. Bila perangkat mendukung dikte dan penguji bersedia, ucapkan “Pak Dedi nawar 28 ribu per kilogram, susut 5 persen”. Periksa transkrip sebelum memilih **Baca tawaran**.
+- [ ] Pada rincian Pak Hendra, dengarkan penyebutan Rp28.000/kg, susut 5% serta bersih Rp31.470.000. Pastikan tombol berhenti berfungsi dan suara berhenti ketika berpindah tawaran.
+- [ ] Periksa kejernihan tulisan di atas latar bergambar serta kecocokan teks tombol dengan yang dibacakan. Pemeriksaan otomatis belum mencakup seluruh kombinasi.
 
 ## Sebelum pendaftaran umum dan perluasan penggunaan
 

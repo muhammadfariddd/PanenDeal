@@ -657,8 +657,8 @@ dialog::backdrop {
     bottom: 82px;
   }
   .worktop .avatar {
-    height: 34px;
-    width: 34px;
+    height: 44px;
+    width: 44px;
     font-size: 16px;
   }
 }
@@ -992,7 +992,7 @@ dialog::backdrop {
   align-items: center;
   justify-content: flex-start;
   gap: 6px;
-  min-height: 36px;
+  min-height: 44px;
   color: var(--deep);
 }
 .coverage summary svg {
@@ -1036,7 +1036,7 @@ dialog::backdrop {
   gap: 6px;
 }
 .priceCheck .link {
-  min-height: 34px;
+  min-height: 44px;
   gap: 6px;
 }
 .priceCheck svg {
@@ -1642,5 +1642,22 @@ dialog::backdrop {
   }
   .voiceButton {
     width: 100%;
+  }
+}
+@media (max-width: 980px) {
+  html:has(.app) {
+    scroll-padding-block: 76px calc(84px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 980px), (any-pointer: coarse) {
+  .app :is(button, summary, .check, a.avatar) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .check {
+    align-items: center;
+  }
+  .modal h2 {
+    padding-right: 38px;
   }
 }

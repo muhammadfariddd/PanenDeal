@@ -374,7 +374,9 @@ export function OfferForm({
   }
   return (
     <div className="form">
-      {!fromDashboard && <h2>{o ? "Perbarui tawaran" : "Tambah tawaran"}</h2>}
+      {!fromDashboard && (
+        <h2 id="dialog-title">{o ? "Perbarui tawaran" : "Tambah tawaran"}</h2>
+      )}
       <p>
         {b.crop} · {idNumber(b.weight)} kg untuk seluruh stok
       </p>
@@ -568,7 +570,7 @@ export function Negotiation({
     return (
       <div className="form center">
         <Pande pose={success ? "happy" : "thinking"} />
-        <h2>
+        <h2 id="dialog-title">
           {success
             ? external
               ? "Diterima webhook"
@@ -658,7 +660,9 @@ export function Negotiation({
           <span className="kicker">
             Persetujuan {lock ? "akhir" : "pengiriman"}
           </span>
-          <h2>{lock ? "Kunci kesepakatan?" : "Tinjau tawar balik"}</h2>
+          <h2 id="dialog-title">
+            {lock ? "Kunci kesepakatan?" : "Tinjau tawar balik"}
+          </h2>
         </div>
       </div>
       <h3>

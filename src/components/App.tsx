@@ -2,6 +2,7 @@
 import {
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   createContext,
   useContext,
@@ -33,7 +34,7 @@ import {
 } from "lucide-react";
 import { AnalysisProgress } from "./AnalysisProgress";
 import type { Progress } from "@/lib/progress";
-import { Brand, Pande, request } from "./shared";
+import { Brand, Pande, request, useDisclosureEscape } from "./shared";
 import {
   type Workspace,
   type Batch,
@@ -112,6 +113,7 @@ export default function App({
   section: string;
   batchId?: string;
 }) {
+  useDisclosureEscape();
   const [view, setView] = useState<LedgerPage>();
   const [data, setData] = useState<Workspace>();
   const [services, setServices] = useState<Services>({});
@@ -274,6 +276,9 @@ export default function App({
       }}
     >
       <div className="app">
+        <a className="skipLink" href="#konten">
+          Lewati ke konten utama
+        </a>
         <aside className="side">
           <Brand />
           <div className="identity">
@@ -286,7 +291,7 @@ export default function App({
               </small>
             </div>
           </div>
-          <nav>
+          <nav aria-label="Navigasi aplikasi">
             {nav.map(([key, title, Icon]) => (
               <a
                 key={key}
@@ -323,7 +328,7 @@ export default function App({
               </a>
             </div>
           </div>
-          <main className="main">
+          <main className="main" id="konten" tabIndex={-1}>
             {error && !modal && (
               <div className="bar error" role="alert">
                 {error}
@@ -389,7 +394,8 @@ export default function App({
 function Dialog({ children, error }: { children: ReactNode; error: string }) {
   const { open, busy } = useFarm();
   const d = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Close before React detaches the node so the browser restores focus.
+  useLayoutEffect(() => {
     const el = d.current!;
     el.showModal();
     return () => el.close();
@@ -397,6 +403,7 @@ function Dialog({ children, error }: { children: ReactNode; error: string }) {
   return (
     <dialog
       ref={d}
+      aria-labelledby="dialog-title"
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) open(null);
@@ -436,7 +443,9 @@ function Confirm({ reset }: { reset: boolean }) {
   const { run, open } = useFarm();
   return (
     <div className="form">
-      <h2>{reset ? "Atur ulang demo?" : "Keluar dari PanenDeal?"}</h2>
+      <h2 id="dialog-title">
+        {reset ? "Atur ulang demo?" : "Keluar dari PanenDeal?"}
+      </h2>
       <p>
         {reset
           ? "Perubahan pada sesi demo ini akan diganti dengan contoh awal. Sesi pengguna lain tetap aman."
@@ -467,7 +476,7 @@ function QuickOffer() {
   const selected = choices.find((b) => b.id === choice);
   return (
     <div className="form">
-      <h2>Analisis cepat</h2>
+      <h2 id="dialog-title">Analisis cepat</h2>
       <label>
         Panen aktif
         <select value={choice} onChange={(e) => set(e.target.value)}>
@@ -501,7 +510,7 @@ function NewBatch({ quick = false }: { quick?: boolean }) {
         );
       }}
     >
-      <h2>Catat panen baru</h2>
+      <h2 id="dialog-title">Catat panen baru</h2>
       <p>Bandingkan tawaran untuk seluruh stok dengan mutu yang sama.</p>
       <label>
         Komoditas

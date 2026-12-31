@@ -98,6 +98,9 @@ export default function Home() {
   const [first, second] = rank(sample);
   return (
     <div className="landing" id="beranda">
+      <a className="skipLink" href="#konten">
+        Lewati ke konten utama
+      </a>
       <Navbar />
       <script
         type="application/ld+json"
@@ -124,7 +127,7 @@ export default function Home() {
           }),
         }}
       />
-      <main>
+      <main id="konten" tabIndex={-1}>
         <section className="hero">
           <div className="wrap heroInside">
             <div className="intro">

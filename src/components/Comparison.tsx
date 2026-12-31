@@ -115,7 +115,9 @@ export function Comparison({ b, o }: { b: Batch; o: Offer }) {
                         <button
                           className="link"
                           disabled={busy}
-                          aria-label={"Pilih " + t.name}
+                          aria-label={
+                            (o.id === t.id ? "Dipilih " : "Pilih ") + t.name
+                          }
                           aria-pressed={o.id === t.id}
                           onClick={() => {
                             select(t.id);

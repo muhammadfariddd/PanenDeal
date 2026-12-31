@@ -622,3 +622,74 @@ test("Pembatalan stream tidak mengulang perubahan atau membocorkan hasil ke pemb
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(runs, 1);
 });
+
+test("Harga dimuat bersamaan dengan model dan dipakai sekali saat Gemini gagal", async () => {
+  const order: string[] = [];
+  const model = new MockLanguageModelV4({
+    doGenerate: async () => {
+      order.push("generate");
+      throw Object.assign(Error("limit"), { statusCode: 429 });
+    },
+  });
+  const trace = await analyze(
+    user,
+    b,
+    o,
+    o.id,
+    32400000,
+    false,
+    model,
+    async () => true,
+    {
+      readPrice: async () => {
+        order.push("price");
+        return archive(b.crop);
+      },
+    },
+  );
+  assert.deepEqual(order, ["price", "generate"]);
+  assert.equal(trace.fallbackReason, "RATE_LIMIT");
+  assert.equal(
+    trace.steps.filter((s) => s.tool === "get_bapanas_producer_price").length,
+    1,
+  );
+  assert.equal(trace.draft?.price, 29000);
+  assert.equal(trace.decision?.net, 32610000);
+});
+test(
+  "Batas waktu model atau acuan yang macet tidak memblokir draf lokal dan tidak memanggil model lagi",
+  { timeout: 3000 },
+  async () => {
+    const model = new MockLanguageModelV4({
+      doGenerate: async () => {
+        throw Error("model should not run");
+      },
+    });
+    const clock = new AbortController();
+    const trace = await analyze(
+      user,
+      b,
+      o,
+      o.id,
+      32400000,
+      false,
+      model,
+      async () => {
+        clock.abort(new DOMException("timeout", "TimeoutError"));
+        return new Promise<boolean>(() => {});
+      },
+      {
+        modelBudget: clock.signal,
+        priceBudget: clock.signal,
+        readPrice: () => new Promise(() => {}),
+      },
+    );
+    assert.equal(trace.fallbackReason, "TIMEOUT");
+    assert.equal(trace.market?.source, "archive");
+    assert.equal(trace.market?.fallback, "unavailable");
+    assert.equal(trace.decision?.net, 32610000);
+    assert.equal(trace.modelCalls, 0);
+    assert.equal(model.doGenerateCalls.length, 0);
+    assert.equal(trace.draft?.price, 29000);
+  },
+);

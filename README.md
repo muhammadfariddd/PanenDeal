@@ -103,6 +103,21 @@ Klien aplikasi mengirim `Accept: application/x-ndjson` hanya untuk aksi `offer` 
 
 Uji `tests/agent.spec.ts` memakai sesi demo khusus. Mode lokal memakai `PD_ACCOUNT_TEST=local` dan server uji tanpa kredensial eksternal. Dalam mode ini tes menahan sebentar satu peristiwa asli di peramban untuk memeriksa ukuran tampilan. Mode `PD_AGENT_TEST=vercel` memakai situs publik, mengaktifkan kalkulator lokal, memeriksa revisi, menolak draf, dan keluar tanpa memanggil Gemini atau mengirim webhook.
 
+### Mengukur respons dan memeriksa aksesibilitas
+
+Pande mulai mengambil acuan harga ketika analisis dimulai. Waktu tunggu acuan dibatasi empat detik. Model dan pemeriksaan jatahnya berbagi anggaran enam detik sejak awal analisis. Jika batas ini tercapai, kalkulator memakai hasil pencarian harga yang sama atau arsip. Dua detik sisanya dalam target delapan detik memberi ruang untuk autentikasi, jaringan dan penyimpanan. Durasi akhir tetap bergantung pada layanan tersebut. Pengiriman setelah persetujuan adalah permintaan terpisah.
+
+Pada salinan lokal tanpa kredensial, jalankan `npm.cmd run build` lalu `npm.cmd start`. Jalankan perintah berikut di PowerShell kedua.
+
+```powershell
+$env:PD_ACCOUNT_TEST = "local"
+npm.cmd run e2e -- tests/accessibility.spec.ts tests/response-time.spec.ts --workers=1 --retries=0
+```
+
+- [Uji aksesibilitas](tests/accessibility.spec.ts) memeriksa tombol, tautan, label kotak centang dan isian pada lebar 360 piksel. Navigasi dengan Tab, Enter dan Escape diuji bersama pengurangan gerak dan pengembalian fokus. `audit.json` memuat hasil axe, ukuran kontrol serta daftar aturan yang memerlukan pemeriksaan manual.
+- [Uji waktu](tests/response-time.spec.ts) menjalankan dua putaran pada sesi demo yang sama dengan tujuan internal. `requestMs` dihitung hingga respons HTTP lengkap diterima, termasuk bagian akhir aliran progres. `uiMs` memperkirakan waktu dari klik hingga tampilan hasil melalui dua bingkai peramban. `engineMs` hanya mengukur fungsi analisis. Target PRD untuk permintaan analisis di bawah 8.000 ms dan untuk persetujuan di bawah 5.000 ms. Putaran pertama pada sesi tersebut belum tentu memulai instans server baru.
+- Hasil Playwright berada dalam subfolder `test-results`. Arsipkan sebelum menjalankan ulang. Pengujian lokal mensyaratkan kunci Gemini tidak aktif. Pengujian Vercel memakai opsi terpisah. `PD_UX_TEST=vercel` memeriksa navigasi tanpa analisis. `PD_TIMING_TEST=vercel-free-confirmed` hanya untuk kuota yang sudah disetujui, maksimal dua analisis, sepuluh panggilan model dan dua pengiriman internal per eksekusi. Jangan mengaktifkan opsi ini dalam CI rutin.
+
 ### Pengaman kuota Pande
 
 | Lingkup | Batas internal PanenDeal | Ketika habis |

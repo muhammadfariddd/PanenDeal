@@ -40,7 +40,7 @@ Enam dari sebelas bagian memiliki alur utama yang tersedia. Lima masih sebagian.
 
 **Perkembangan §9.1.** [Pengiriman eksternal](src/lib/webhook.ts) memeriksa seluruh hasil DNS dan mengikat koneksi HTTPS ke satu alamat yang disetujui. Alamat khusus atau privat menghentikan pengiriman. [Halaman akun dan transaksi](src/proxy.ts) memakai izin skrip per permintaan. [Beranda statis](next.config.ts) mempertahankan skrip inline Next.js dengan pembatasan sumber daya dan penangan kejadian HTML. Verifikasi akses melalui kotak surat nyata dan ukur pertumbuhan jurnal akun sebelum uji lapangan.
 
-**Bukti uji lokal 31 Desember 2026.** Pemeriksaan TypeScript dan build produksi berhasil. Sebanyak 67 tes unit dan integrasi serta 24 skenario Chrome lulus. Uji klarifikasi memakai lebar 360 piksel dan tiga permintaan ekstraksi lokal. Estimasi muncul setelah pengguna memperjelas biaya. Tombol simpan tetap terkunci hingga isian ditinjau. Pada uji harga dari komputer pengembangan, cache panel berisi cabai merah keriting Jawa Timur Rp42.411/kg dan API memberikan acuan nasional Rp60.765/kg untuk panen DKI Jakarta, keduanya bertanggal 31 Desember. Angka ini hanya mencatat hasil uji jaringan saat itu. Arsip bawaan dan cakupan 38 provinsi tetap terpisah.
+**Bukti uji lokal 31 Desember 2026.** Pemeriksaan TypeScript dan build produksi berhasil. Sebanyak 69 tes unit dan integrasi serta 27 skenario Chrome lulus. Uji klarifikasi memakai lebar 360 piksel dan tiga permintaan ekstraksi lokal. Estimasi muncul setelah pengguna memperjelas biaya. Tombol simpan tetap terkunci hingga isian ditinjau. Pada uji harga dari komputer pengembangan, cache panel berisi cabai merah keriting Jawa Timur Rp42.411/kg dan API memberikan acuan nasional Rp60.765/kg untuk panen DKI Jakarta, keduanya bertanggal 31 Desember. Angka ini hanya mencatat hasil uji jaringan saat itu. Arsip bawaan dan cakupan 38 provinsi tetap terpisah.
 
 ### Uji ekstraksi Gemini pada 31 Desember 2026
 
@@ -55,6 +55,23 @@ Enam dari sebelas bagian memiliki alur utama yang tersedia. Lima masih sebagian.
 | Bobot bertentangan | Stok 1.200 kg dan 800 kg perlu diluruskan sebelum estimasi. | 1.901 ms |
 
 Tidak ada panggilan model ulang, penyimpanan tawaran, pengiriman atau penguncian. Waktu mengukur fungsi ekstraksi dari komputer pengembangan, termasuk pemeriksaan kuota. Satu pengamatan per pesan belum cukup untuk menyimpulkan kinerja analisis atau persetujuan penuh. Simulasi 429 dan waktu tunggu habis dijalankan lewat model tiruan.
+
+### Waktu respons dan aksesibilitas pada 31 Desember 2026
+
+[Analisis Pande](src/lib/agent.ts) memulai pencarian harga bersama persiapan model. Pencarian dibatasi empat detik termasuk penantian cache. Model memiliki anggaran enam detik untuk seluruh langkah, lebih singkat dari batas atas 15 detik pada PRD §9.3. Ini memberi waktu untuk beralih ke kalkulator, menyimpan hasil dan mengirim respons. Bila pencarian belum selesai, acuan arsip diberi penanda. Satu analisis hanya memakai satu pencarian, termasuk saat beralih ke kalkulator. Pembatasan ini tidak menghentikan penyimpanan transaksi atau pengiriman yang telah disetujui.
+
+[Pengukuran lokal](tests/response-time.spec.ts) memakai build produksi dengan SQLite, kalkulator lokal, cache Bapanas dan penerima internal. Durasi permintaan mencakup respons lengkap. Durasi tampilan memperkirakan waktu sejak klik hingga dialog hasil terlihat. Putaran kedua memakai sesi yang sama.
+
+| Tahap | Permintaan pertama | Permintaan kedua | Tampilan pertama | Tampilan kedua | Target permintaan |
+|---|---:|---:|---:|---:|---:|
+| Analisis dan draf | 31 ms | 30 ms | 119 ms | 113 ms | < 8.000 ms |
+| Persetujuan dan tanda terima HTTP 200 | 58 ms | 60 ms | 123 ms | 124 ms | < 5.000 ms |
+
+Hasil ini khusus komputer pengembangan. Ukur ulang melalui Vercel dan catat mode eksekusi. Dua putaran tidak mewakili semua kondisi jaringan atau waktu memulai instans baru.
+
+[Audit aksesibilitas](tests/accessibility.spec.ts) pada 360 × 800 piksel mencatat 83 dari 184 kemunculan kontrol berukuran kurang dari 44 × 44 piksel sebelum perbaikan. Setelah perbaikan, seluruh 191 kemunculan yang terukur memenuhi batas, termasuk area label yang dapat ditekan untuk kotak centang. Satu kontrol dapat dihitung di lebih dari satu tampilan. Jumlah berubah mengikuti tautan baru dan kontrol yang sudah tampil saat pengambilan sampel.
+
+Pada 13 tampilan, axe-core menemukan ketidaksesuaian nama tombol pengepul yang aktif. Sesudah perbaikan, tombol menyebut “Dipilih” beserta nama pengepul. Tidak ada pelanggaran yang dilaporkan pada pengulangan dengan aturan WCAG A dan AA yang diuji. Pemeriksaan manual masih diperlukan untuk beberapa kontras dan nama kontrol. Chrome juga menguji tautan lewati navigasi, pengurangan gerak, Tab, Enter, Escape serta fokus setelah dialog ditutup. [Daftar uji perangkat nyata](PRIORITAS-PanenDeal.md) mencakup pembaca layar, dikte dan pelafalan nominal.
 
 ### Fitur suara tambahan
 
