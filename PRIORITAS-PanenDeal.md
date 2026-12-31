@@ -9,13 +9,18 @@
 | 1 | §9.1 dan §6.3.F — Tujuan webhook | [Pengirim HTTPS](src/lib/webhook.ts) memeriksa semua alamat hasil resolusi sebelum setiap pengiriman, termasuk pengiriman ulang. Satu alamat yang ditolak membatalkan seluruh permintaan. Koneksi memakai alamat yang lolos dengan nama domain asli untuk TLS. [Tes](tests/webhook.test.ts) menggunakan DNS dan penerima tiruan. Pengujian penerima eksternal sungguhan masih terpisah. |
 | 2 | §9.1 dan §9.2 — Pembatasan skrip | [Kebijakan halaman aplikasi](src/proxy.ts) memakai nonce baru per permintaan untuk login, daftar dan ruang kerja. [Beranda](next.config.ts) tetap statis dengan pembatasan dasar dan skrip inline untuk memulai Next.js. [Uji Chrome](tests/security.spec.ts) memeriksa kebijakan, pergantian nonce, serta interaksi sesi demo. |
 | 3 | §6.3.D, §7.2 dan §9.3 — Keandalan Bapanas | [Laporan harga](scripts/price-report.ts) memisahkan harga provinsi dan nasional. Pada 31 Desember 2026 pukul 18.54 WIB, 24 dari 25 provinsi produsen memiliki sedikitnya satu harga aktif. [Kartu harga](src/components/Review.tsx) menandai acuan kedaluwarsa sebagai historis dan menyembunyikan perbandingan. |
+| 4 | §6.3.D — Ekstraksi Gemini dan klarifikasi angka | Lima [skenario sintetis](scripts/extraction-scenarios.ts) lulus melalui Gemini. Pande menghitung Rp31.470.000 pada tawaran lengkap. Empat lainnya meminta klarifikasi harga ganda, komisi persen, harga dan susut kosong atau bobot bertentangan. [Tes lokal](tests/extraction.test.ts) memeriksa kesalahan model, batas kuota dan waktu tunggu. |
 
 ### Hasil pengujian lokal pada 31 Desember 2026
 
 - Pemeriksaan TypeScript dan build produksi berhasil. Beranda tetap statis.
-- Sebanyak 60 tes unit dan integrasi lulus. Lima tes khusus pengiriman mencakup persyaratan URL, IP privat dan campuran, koneksi ke alamat terverifikasi, pengalihan, pemeriksaan ulang serta batas waktu DNS.
+- Sebanyak 67 tes unit dan integrasi lulus. Lima tes khusus pengiriman mencakup persyaratan URL, IP privat dan campuran, koneksi ke alamat terverifikasi, pengalihan, pemeriksaan ulang serta batas waktu DNS.
 - Sebanyak 24 skenario Chrome lulus, termasuk [perubahan status harga](tests/price.spec.ts) ketika batas waktu terlewati pada halaman yang tetap terbuka. Delapan pemuatan halaman dinamis menghasilkan delapan nonce berbeda tanpa pelanggaran CSP atau kesalahan JavaScript pada skenario pemeriksaan. Percobaan awal mencatat sembilan peringatan karena Zod memeriksa dukungan pembuatan kode dinamis. Konfigurasi `jitless` di peramban menghilangkan peringatan tanpa menambahkan izin `unsafe-eval` ke produksi.
 - Uji memakai SQLite, sesi demo, penerima internal serta simulasi DNS dan HTTPS. Hasil ini tidak mencakup koneksi ke penerima webhook pihak ketiga, akun produksi atau panggilan Gemini sungguhan.
+
+### Uji Gemini terpisah pada 31 Desember 2026
+
+Lima panggilan `gemini-3.5-flash-lite` dengan masukan fiktif memerlukan 489–4.810 ms untuk ekstraksi. Setiap pesan memakai satu panggilan dan berhenti di pratinjau. [Rincian uji](Audit-PRD-PanenDeal.md) memuat hasil tiap pesan. Waktu analisis penuh dan waktu persetujuan masih perlu diukur.
 
 ## Sebelum demonstrasi
 
@@ -23,7 +28,6 @@
 
 | Urutan | Kekurangan dan dampak | Kriteria selesai |
 |---|---|---|
-| 4 | **Ekstraksi Gemini dan klarifikasi angka** · §6.3.D. Dua skenario analisis sebelumnya belum membuktikan ekstraksi bebas melalui model langsung. | Gunakan pesan sintetis dalam kuota yang disetujui. Uji harga ganda, biaya dalam persen, susut kosong, bobot bertentangan dan layanan tidak tersedia. Bandingkan angka pada formulir dan hasil bersih dengan kalkulator. Pastikan ekstraksi tidak menghasilkan pengiriman atau penguncian. |
 | 5 | **Waktu respons dan uji lapangan** · §4, §9.2–9.4. Uji Chrome otomatis belum mengukur pengalaman petani pada ponsel nyata. | Catat waktu analisis dan eksekusi persetujuan terpisah pada akses pertama serta akses berulang. Bandingkan dengan target PRD di bawah 8 detik dan 5 detik. Uji keyboard, pembaca layar, dikte, penolakan mikrofon, serta pelafalan nominal pada perangkat sasaran. |
 | 6 | **Bukti lomba dan rencana cadangan** · §6.3.E–H. Demo bergantung pada jaringan, data contoh dan kuota. | Latih satu alur lengkap dari pesan sampai nota. Perlihatkan jejak alat, persetujuan pertama, tanda terima internal, persetujuan akhir, PDF dan riwayat. Ulangi dengan mode lokal serta arsip, lalu beri label yang jelas pada bukti tiap mode. |
 
@@ -40,7 +44,7 @@
 
 1. Gunakan salinan proyek yang terpisah dari kredensial produksi dan ikuti [panduan konfigurasi tim](README.md#konfigurasi-untuk-anggota-tim).
 2. Jalankan `npm run check`, `npm test`, dan `npm run build`. Pengujian kebijakan skrip membutuhkan build produksi.
-3. Jalankan `npm start` di terminal pertama. Di PowerShell lain, atur `$env:PD_ACCOUNT_TEST="local"` dan jalankan `npm.cmd run e2e -- tests/security.spec.ts --workers=1`. Uji ini memakai sesi demo, tanpa persetujuan transaksi.
+3. Jalankan `npm start` di terminal pertama. Di PowerShell lain, atur `$env:PD_ACCOUNT_TEST="local"` dan jalankan `npm.cmd run e2e -- tests/security.spec.ts tests/clarify.spec.ts --workers=1`. Kedua uji memakai sesi demo, tanpa persetujuan transaksi.
 4. Untuk memeriksa pengiriman internal, gunakan akun demo dan buka **Pengaturan → Inspektor pengiriman** setelah menyetujui draf uji. Pastikan tanda terima hanya muncul di akun pemilik.
 
 Bukti uji lokal, uji produksi dan uji layanan eksternal harus dicatat terpisah. Urutan di atas merupakan rekomendasi kerja tim. Fitur suara adalah tambahan yang diminta pemilik dan berada di luar lingkup awal §2.2.

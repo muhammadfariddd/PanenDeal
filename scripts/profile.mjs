@@ -23,6 +23,7 @@ const commands = {
     ...process.argv.slice(3),
   ],
   plan: ["scripts/plan.mjs"],
+  extract: ["--import", "tsx", "scripts/extraction-check.ts", "--gemini"],
   gemini: ["--import", "tsx", "scripts/pande-check.ts", "--gemini"],
 };
 if (!Object.hasOwn(commands, mode)) throw Error("Unknown operation");
@@ -87,7 +88,13 @@ const priceKeys = new Set([
   "PANENDEAL_EDGE_KEY",
 ]);
 for (const field of fields) {
-  if (mode === "prices" && !priceKeys.has(field)) delete env[field];
+  if (
+    (mode === "prices" && !priceKeys.has(field)) ||
+    (mode === "extract" &&
+      !priceKeys.has(field) &&
+      !["GOOGLE_GENERATIVE_AI_API_KEY", "GEMINI_MODEL_ID"].includes(field))
+  )
+    delete env[field];
   else env[field] = profile[field] || "";
 }
 const proc = spawn(process.execPath, commands[mode], {

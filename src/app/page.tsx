@@ -66,7 +66,7 @@ const faq = [
   ],
   [
     "Bagaimana Pande membandingkan harga?",
-    "Pande menghitung bobot yang dibayar setelah susut, mengalikannya dengan harga per kg, lalu mengurangi biaya yang kamu tanggung. Jika ada angka yang belum jelas, Pande meminta kamu memeriksanya sebelum menyimpan. Di peramban yang mendukung, buka Dari pesan untuk mendikte tawaran. Pilih Dengarkan ringkasan di rincian tawaran untuk mendengar hasilnya.",
+    "Pande menghitung bobot yang dibayar setelah susut, mengalikannya dengan harga per kg, lalu mengurangi biaya yang kamu tanggung. Jika komisi ditulis dalam persen, Pande meminta total rupiahnya sebelum menghitung hasil bersih. Di peramban yang mendukung, buka Dari pesan untuk mendikte tawaran. Pilih Dengarkan ringkasan di rincian tawaran untuk mendengar hasilnya.",
   ],
   [
     "Apakah harga di sini berasal dari Bapanas?",

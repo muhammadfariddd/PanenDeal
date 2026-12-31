@@ -128,6 +128,8 @@ Buka [panduan interaktif PanenDeal](Panduan-Cloud-PanenDeal.html) di peramban da
 |---|---|
 | `npm.cmd run cloud:plan` | Memeriksa format, pasangan variabel dan beberapa kesalahan konfigurasi tanpa jaringan. [LOKAL] menandai mode bawaan, [TERISI] menandai nilai yang tersedia dan [PERIKSA] meminta koreksi. Koneksi serta izin belum diuji. |
 | `npm.cmd run demo:check` | Menjalankan simulasi sintetis dengan kalkulator dan arsip harga lokal. Perbandingan saja berhenti tanpa draf. Saat diminta, lima alat menghasilkan draf Rp29.000/kg dan estimasi bersih Rp32.610.000. Tidak perlu server, akun atau kunci. |
+| `npm.cmd run demo:extract` | Memeriksa lima pesan fiktif tanpa Gemini. Nama badan usaha yang tidak dikenali pembaca lokal perlu diisi sendiri. Laporan ada di `.panen/ekstraksi-lokal.json`. |
+| `npm.cmd run preview:extract` | Uji Gemini opsional dengan profil server tim. Periksa kuota dan status penagihan terlebih dahulu. Maksimal lima panggilan, satu per pesan. Pengalihan ke mode lokal menghentikan uji dan tidak dihitung sebagai keberhasilan. Hasil ada di `.panen/ekstraksi-gemini.json`. |
 | `npm.cmd run cloud:gemini` | Opsional. Mengirim dua skenario sintetis ke Gemini, dapat memakai kuota API dan berhenti pada usulan. Kunci kosong atau pengalihan ke kalkulator menyebabkan uji gagal. |
 | `npm.cmd run cloud:check` | Membaca metadata PostgreSQL dan bucket jika diatur. Uji masuk, akses dua akun dan penyimpanan PDF tetap dilakukan di aplikasi. |
 | `npm.cmd run cloud:storage` | Dapat membuat bucket PDF privat jika belum ada dan layanan memberi 404. Jalankan hanya di proyek yang sudah dipilih tim. |
@@ -157,6 +159,10 @@ Lihat [audit PRD dan prioritas lomba](Audit-PRD-PanenDeal.md). Untuk memeriksa f
 Di **Tambah Tawaran → Dari pesan**, coba “Pak Dedi nawar 1,2 ton cabai 28rb/kg atau 29rb/kg, ongkir 350 ribu, tanpa biaya tambahan” untuk stok 1.200 kg. Pilih **Baca tawaran**, lalu **Isi harga per kg** untuk menuju kolom yang perlu diperiksa. Jika harga yang benar Rp29.000 dan pengepul menyatakan tidak ada susut, pilih **Tanpa susut**. Estimasi bersih menjadi Rp34.450.000. Jika ada biaya atau susut, masukkan nilai sebenarnya.
 
 Pesan yang menyebut dua bobot berbeda perlu diperbaiki sebelum estimasi muncul. Bila bobot tidak disebutkan, formulir tetap menggunakan seluruh stok yang tertera. Perubahan isian membatalkan centang pemeriksaan. Menjawab pertanyaan tidak mengirim pesan atau menyimpan tawaran. [Uji klarifikasi](tests/clarify.spec.ts) memakai mode lokal, berhenti sebelum menyimpan, dan menutup sesi demo.
+
+Tuliskan **satu pengepul per pesan**, harga dalam rupiah per kg dan biaya sebagai total rupiah. Coba “Pak Dedi 1.200 kg cabai, ongkir 300–400 ribu, harga 28rb/kg, susut 5%, komisi 2%, tanpa biaya lain”. Pande mempertahankan harga Rp28.000/kg dan meminta total ongkir serta komisi. Misalnya, jika hasil konfirmasi ongkir Rp350.000 dan komisi Rp100.000, estimasinya Rp31.470.000. Aplikasi tidak menentukan sendiri dasar komisi dari persentase itu.
+
+Pemeriksa lokal mengaitkan tiap angka dengan kolomnya. Jika teks tidak mendukung angka dari Gemini atau hasilnya bertentangan, periksa kolom yang belum terisi. Gunakan tombol Rp0 hanya bila biaya tersebut memang tidak ada. Untuk nilai yang ditandai rancu, ketik nominal yang sudah dikonfirmasi. Tambahkan kontak langsung di formulir dan hindari informasi pribadi di dalam pesan. [Lima contoh uji](scripts/extraction-scenarios.ts) memeriksa pratinjau saja. Laporan membedakan isian yang cocok dengan model (`verified`) dan pertanyaan tersisa (`missing`, `weightIssue`).
 
 ### Dikte dan pembacaan suara Pande
 

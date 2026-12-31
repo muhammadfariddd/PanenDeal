@@ -84,9 +84,39 @@ test("Pande menunda estimasi jika bobot rancu dan meminta harga serta biaya yang
     await expect(review).not.toBeChecked();
     await expect(save).toBeDisabled();
     await expect(dialog).toContainText("Rp33.250.000");
-    expect(calls).toEqual(["extract", "extract"]);
+    await btn("Dari pesan").click();
+    await input.fill(
+      "Pak Dedi 1.200 kg cabai, ongkir 300–400 ribu, harga 28rb/kg, susut 5%, komisi 2%, tanpa biaya lain",
+    );
+    await btn("Baca tawaran").click();
+    await expect(price).toHaveValue("28000");
+    await expect(card).toContainText("Ongkir belum jelas");
+    await expect(card).toContainText("Komisi berupa persentase");
+    await expect(card.getByText(/Rp0/)).toHaveCount(0);
+    await expect(review).toBeDisabled();
+    await expect(dialog.getByText(/Estimasi bersih/)).toHaveCount(0);
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await card.screenshot({ path: info.outputPath("klarifikasi-biaya.png") });
+    await btn("Isi ongkir").click();
+    await dialog.getByLabel("Ongkir", { exact: true }).fill("350000");
+    await expect(card).not.toContainText("Ongkir belum jelas");
+    await expect(card).toContainText("Berapa total komisi dalam rupiah?");
+    await expect(card.getByText(/Rp0/)).toHaveCount(0);
+    await btn("Isi komisi").click();
+    await dialog.getByLabel("Komisi", { exact: true }).fill("100000");
+    await expect(card).toContainText("Semua isian wajib sudah terisi");
+    await expect(dialog).toContainText("Rp31.470.000");
+    await expect(save).toBeDisabled();
+    await review.check();
+    await expect(save).toBeEnabled();
+    await expect(dialog.getByLabel("WhatsApp pengepul (opsional)")).toHaveValue(
+      "",
+    );
+    expect(calls).toEqual(["extract", "extract", "extract"]);
     console.log(
-      "Klarifikasi lokal, dua ekstraksi, tanpa pengiriman dan tanpa simpan.",
+      "Klarifikasi lokal, tiga ekstraksi, tanpa pengiriman dan tanpa simpan.",
     );
   } finally {
     await page.request.post("/api/panen", { data: { action: "logout" } });

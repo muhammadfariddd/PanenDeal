@@ -9,6 +9,7 @@ export function Clarification({
   terms,
   mode,
   flags,
+  issues,
   weightAlert,
   revise,
   confirmZero,
@@ -16,11 +17,15 @@ export function Clarification({
   terms: Partial<Terms>;
   mode: string;
   flags: string[];
+  issues: Partial<Record<keyof Terms, string>>;
   weightAlert: string;
   revise: () => void;
   confirmZero: (key: Exclude<keyof Terms, "name" | "price" | "phone">) => void;
 }) {
   const missing = missingFields(terms);
+  const warnings = Object.keys(issues).length
+    ? missing.flatMap(({ key }) => (issues[key] ? [issues[key]] : []))
+    : flags;
   const next = missing[0];
   const key = next?.key;
   const ready = !next && !weightAlert;
@@ -36,9 +41,9 @@ export function Clarification({
           <small>{mode}</small>
         </div>
       </div>
-      {flags.length > 0 && !ready && (
+      {warnings.length > 0 && !ready && (
         <div className="intakeWarnings">
-          {flags.map((flag) => (
+          {warnings.map((flag) => (
             <p key={flag}>{flag}</p>
           ))}
         </div>
@@ -82,7 +87,7 @@ export function Clarification({
               <ArrowDown />
               Isi {next.label.toLowerCase()}
             </button>
-            {key !== "name" && key !== "price" && (
+            {key !== "name" && key !== "price" && !issues[key] && (
               <button
                 type="button"
                 className="link"

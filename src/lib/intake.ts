@@ -1,7 +1,5 @@
 import {
   batchSchema,
-  offeredWeights,
-  readNumber,
   costNames,
   costs,
   parseMessage,
@@ -50,125 +48,44 @@ export function requestsOverride(s: string) {
 }
 
 export function inspectMessage(message: string) {
-  // Normalize common spoken units for validation, preserving the editable transcript.
-  const text = message
-    .replace(/\bpersen\b/gi, "%")
-    .replace(/\b(?:rupiah\s+)?per\s+(?:kilogram|kilo|kg)\b/gi, "per kg");
-  const reading = parseMessage(text);
-  const flags: string[] = [];
-  const ambiguous = new Set<keyof Terms>();
-  // A named delivery or packaging rate is a cost, not a second offer.
-  const withoutRates = text.replace(
-    /\b(?:ongkir|angkut|transportasi|karung|kemasan|komisi|buruh|bongkar|lainnya)\s*(?:rp\.?\s*)?\d+(?:[.,]\d+)*\s*(?:ribu|rb|k)?\s*(?:\/|per)\s*kg\b/gi,
-    " ",
-  );
-  const numbers = [
-    ...withoutRates.matchAll(
-      /(\d+(?:[.,]\d+)*\s*(?:ribu|rb|k|juta|jt)?)\s*(?:\/|per)\s*kg\b/gi,
-    ),
-  ].map((m) => readNumber(m[1]));
-  const weights = offeredWeights(text);
+  const reading = parseMessage(message);
+  const { weights, warnings, priceConflict, shrinkConflict } = reading;
+  const issues: Partial<Record<keyof Terms, string>> = {};
   const weightIssue =
     weights.some(
       (value) => !batchSchema.shape.weight.safeParse(value).success,
     ) ||
     new Set(weights).size > 1 ||
     /\d\s*(?:(?:kg|kilogram|kilo|ton|kuintal)\s*)?(?:[-–]|sampai|s\/d|atau)\s*\d+(?:[.,]\d+)*\s*(?:kg|kilogram|kilo|ton|kuintal)\b/i.test(
-      text,
+      message,
     );
-  const reductions = [
-    ...text.matchAll(
-      /(?:susut|kadar air|potongan berat)\s*(?:sebesar|:)?\s*(\d+(?:[.,]\d+)?)\s*%/gi,
-    ),
-  ].map((m) => Number(m[1].replace(",", ".")));
-  if (/\btanpa susut\b/i.test(text)) reductions.push(0);
-  if (
-    new Set(reductions).size > 1 ||
-    /(?:susut|potongan berat)\s*\d+(?:[.,]\d+)?\s*%?\s*(?:atau|sampai|[-–])\s*\d/i.test(
-      text,
-    )
-  ) {
-    ambiguous.add("shrink");
-    flags.push(
-      "Ada beberapa angka susut. Pastikan satu persentase yang disepakati.",
-    );
-  }
-  if (
-    new Set(numbers).size > 1 ||
-    numbers.some((n) => !Number.isFinite(n)) ||
-    (reading.partial.price !== undefined &&
-      !Number.isFinite(reading.partial.price)) ||
-    /\d\s*(?:rb|ribu)?\s*(?:-|–|sampai|s\/d|atau)\s*(?:Rp\s*)?\d+(?:[.,]\d+)*(?![\d.,]|\s*(?:kg|kilogram|kilo|ton|kuintal\b|%))/i.test(
-      text,
-    )
-  ) {
-    flags.push(
-      "Ada beberapa kemungkinan harga. Pastikan satu harga per kilogram.",
-    );
-    ambiguous.add("price");
-  }
-  if (/(?:komisi|fee)\s*(?:sebesar|:)?\s*\d+(?:[.,]\d+)?\s*%/i.test(text)) {
-    flags.push("Komisi berupa persentase. Masukkan total komisi dalam rupiah.");
-    ambiguous.add("commission");
-    if (reading.partial.shrink === undefined) ambiguous.add("shrink");
-  }
-  const units = {
-    transport: "ongkir|angkut|transportasi",
-    packaging: "karung|kemasan",
-    commission: "komisi",
-    labor: "buruh|bongkar",
-    other: "lainnya",
-  };
+  if (shrinkConflict)
+    issues.shrink =
+      "Ada beberapa angka susut. Pastikan satu persentase yang disepakati.";
+  if (priceConflict)
+    issues.price =
+      "Ada beberapa kemungkinan harga. Pastikan satu harga per kilogram.";
   for (const k of costs) {
-    const amounts = [
-      ...text.matchAll(
-        new RegExp(
-          "(?:" +
-            units[k] +
-            ")\\s*(?:rp\\.?\\s*)?(\\d+(?:[.,]\\d+)*)\\s*(ribu|rb|k\\b|juta|jt|%)?",
-          "gi",
-        ),
-      ),
-    ];
-    const amount = amounts[0];
-    const values = amounts.map((m) => readNumber(m[1] + (m[2] ?? "")));
-    if (
-      new Set(values).size > 1 ||
-      amounts.some((m, i) => m[2] !== "%" && !Number.isFinite(values[i]))
-    ) {
-      ambiguous.add(k);
-      flags.push(costNames[k] + " belum jelas. Periksa total dalam rupiah.");
-    }
-    if (
-      amount &&
-      !amount[2] &&
-      Number(amount[1]) > 0 &&
-      Number(amount[1]) < 1000 &&
-      reading.partial[k] === undefined
-    ) {
-      ambiguous.add(k);
-      flags.push(
-        costNames[k] +
-          " tertulis " +
-          amount[1] +
-          ". Pastikan satuannya lalu isi total rupiah.",
-      );
-    }
-    if (
-      new RegExp(
-        "(?:" +
-          units[k] +
-          ")\\s*(?:Rp\\.?\\s*)?\\d+(?:[.,]\\d+)*\\s*(?:ribu|rb|k)?\\s*(?:/|per)\\s*(?:kg|karung|orang|hari|buah)",
-        "i",
-      ).test(text)
-    ) {
-      ambiguous.add(k);
-      flags.push(
-        costNames[k] + " masih berupa tarif satuan. Isi total biayanya.",
-      );
-    }
+    const warning = warnings[k];
+    const label = costNames[k];
+    if (warning === "percent")
+      issues[k] =
+        label +
+        " berupa persentase. Masukkan total " +
+        label.toLowerCase() +
+        " dalam rupiah.";
+    else if (warning === "rate")
+      issues[k] = label + " masih berupa tarif satuan. Isi total biayanya.";
+    else if (warning === "conflict")
+      issues[k] = label + " belum jelas. Periksa total dalam rupiah.";
+    else if (warning)
+      issues[k] =
+        label +
+        " tertulis " +
+        warning.small +
+        ". Pastikan satuannya lalu isi total rupiah.";
   }
-  return { reading, flags, ambiguous, weightIssue };
+  return { reading, issues, weightIssue };
 }
 
 export function finalizeReading(
@@ -176,64 +93,60 @@ export function finalizeReading(
   mode: string,
   parsed?: { partial: Partial<Terms>; weight?: number },
 ) {
-  const { reading, flags, ambiguous, weightIssue } = inspectMessage(text);
-  // Reject an unsupported model amount. Spelled-out or unclear figures need review.
-  const figures = new Set(
-    [...text.matchAll(/\d+(?:[.,]\d+)*\s*(?:ribu|rb|k\b|juta|jt)?/gi)].map(
-      (m) => readNumber(m[0]),
-    ),
-  );
+  const { reading, issues, weightIssue } = inspectMessage(text);
   const partial: Partial<Terms> = {};
   for (const k of [...required, "phone"] as const) {
-    if (ambiguous.has(k)) continue;
+    if (issues[k]) continue;
     const explicit = reading.partial[k];
     const inferred = parsed?.partial[k];
+    // Evidence is field-specific. A number appearing elsewhere in the
+    // message cannot establish a price, a fee, a percentage or a contact.
     if (
       k !== "phone" &&
       typeof explicit === "number" &&
       typeof inferred === "number" &&
       explicit !== inferred
     ) {
-      flags.push(
-        labels[k] + " terbaca berbeda. Periksa kembali angka yang benar.",
-      );
+      issues[k] =
+        labels[k] + " terbaca berbeda. Periksa kembali angka yang benar.";
       continue;
     }
+    let raw = explicit;
     if (
-      explicit === undefined &&
-      typeof inferred === "number" &&
-      !figures.has(inferred)
+      k === "name" &&
+      typeof inferred === "string" &&
+      /\p{L}/u.test(inferred) &&
+      text.toLowerCase().includes(inferred.trim().toLowerCase()) &&
+      (!explicit ||
+        inferred.toLowerCase().startsWith(String(explicit).toLowerCase()))
     )
-      continue;
-    const raw = explicit ?? inferred;
-    if (
-      raw === undefined ||
-      termsSchema.shape[k].safeParse(raw).success === false
-    )
-      continue;
-    // A model must not turn missing costs into zeroes without explicit support in the message.
-    if (raw === 0 && reading.partial[k] === undefined) continue;
-    Object.assign(partial, { [k]: raw });
+      raw = inferred;
+    const result = termsSchema.shape[k].safeParse(raw);
+    if (result.success && result.data !== undefined)
+      Object.assign(partial, { [k]: result.data });
   }
-  const candidate = reading.weight ?? parsed?.weight;
   const unclearWeight =
     weightIssue ||
-    (reading.weight === undefined &&
-      parsed?.weight !== undefined &&
-      !figures.has(parsed.weight)) ||
-    (candidate !== undefined &&
-      !batchSchema.shape.weight.safeParse(candidate).success) ||
-    (reading.weight !== undefined &&
-      parsed?.weight !== undefined &&
-      reading.weight !== parsed.weight);
+    (parsed?.weight !== undefined && reading.weight !== parsed.weight);
   return {
     partial,
-    weight: unclearWeight ? undefined : candidate,
+    weight: unclearWeight ? undefined : reading.weight,
     weightIssue: unclearWeight
       ? "Bobot tawaran belum jelas. Cantumkan satu bobot untuk seluruh stok dalam kilogram."
       : undefined,
     mode,
-    flags,
+    // Expose field names only, never raw tool inputs or discarded values.
+    verified: parsed
+      ? [...required, "weight" as const].filter((k) =>
+          k === "weight"
+            ? !unclearWeight &&
+              parsed.weight !== undefined &&
+              parsed.weight === reading.weight
+            : partial[k] !== undefined && partial[k] === parsed.partial[k],
+        )
+      : [],
+    issues,
+    flags: Object.values(issues),
     missing: missingFields(partial),
   };
 }

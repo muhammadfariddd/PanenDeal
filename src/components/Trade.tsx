@@ -331,6 +331,9 @@ export function OfferForm({
   const { select, run, notify, open, ai, busy } = useFarm();
   const [chat, setChat] = useState(quick);
   const [flags, setFlags] = useState<string[]>([]);
+  const [issues, setIssues] = useState<Partial<Record<keyof Terms, string>>>(
+    {},
+  );
   const [msg, setMsg] = useState("");
   const [weightAlert, setWeightAlert] = useState("");
   const [reviewed, setReviewed] = useState(false);
@@ -400,6 +403,7 @@ export function OfferForm({
           read={() =>
             run("extract", { text: msg, batch: b.id }, (r) => {
               setFlags(r.flags || []);
+              setIssues(r.issues ?? {});
               setV(r.partial);
               setChat(false);
               setWeightAlert(
@@ -441,6 +445,7 @@ export function OfferForm({
             <Clarification
               terms={v}
               flags={flags}
+              issues={issues}
               mode={hint}
               weightAlert={weightAlert}
               revise={() => setChat(true)}
