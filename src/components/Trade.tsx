@@ -1,6 +1,6 @@
 "use client";
 import { Comparison, Decline } from "./Comparison";
-import { missingFields } from "@/lib/intake";
+import { Clarification } from "./Clarification";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -332,18 +332,24 @@ export function OfferForm({
   const [chat, setChat] = useState(quick);
   const [flags, setFlags] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
-  const [mismatch, setMismatch] = useState(false);
+  const [weightAlert, setWeightAlert] = useState("");
+  const [reviewed, setReviewed] = useState(false);
   const [hint, setHint] = useState("");
-  const [v, setV] = useState<Partial<Terms>>(
+  const [v, update] = useState<Partial<Terms>>(
     o ? termsSchema.parse(o) : { ...empty, price: undefined },
   );
   const parsed = termsSchema.safeParse(v);
-  const missing = missingFields(v);
+  function setV(next: Partial<Terms>) {
+    setReviewed(false);
+    update(next);
+  }
+  const canSubmit = parsed.success && !weightAlert && reviewed && !busy;
   function field(k: Exclude<keyof Terms, "name">, title: string) {
     return (
       <label key={k}>
         {title}
         <input
+          name={k}
           type="number"
           inputMode={k === "shrink" ? "decimal" : "numeric"}
           min={k === "price" ? 100 : 0}
@@ -374,7 +380,13 @@ export function OfferForm({
           <button aria-pressed={!chat} onClick={() => setChat(false)}>
             <NotebookPen /> Formulir
           </button>
-          <button aria-pressed={chat} onClick={() => setChat(true)}>
+          <button
+            aria-pressed={chat}
+            onClick={() => {
+              setReviewed(false);
+              setChat(true);
+            }}
+          >
             <MessageCircle /> Dari pesan
           </button>
         </div>
@@ -390,19 +402,17 @@ export function OfferForm({
               setFlags(r.flags || []);
               setV(r.partial);
               setChat(false);
-              setMismatch(r.weight != null && r.weight !== b.weight);
-              setHint(
-                r.mode +
-                  " · " +
+              setWeightAlert(
+                r.weightIssue ||
                   (r.weight != null && r.weight !== b.weight
                     ? "Bobot pesan " +
                       idNumber(r.weight) +
                       " kg berbeda dari stok " +
                       idNumber(b.weight) +
-                      " kg. Periksa kembali. "
-                    : "") +
-                  "Periksa angka yang terbaca. Isi 0 hanya jika tidak ada biaya.",
+                      " kg. Periksa bobot seluruh stok."
+                    : ""),
               );
+              setHint(r.mode);
             })
           }
         />
@@ -411,7 +421,7 @@ export function OfferForm({
           className="form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (parsed.success && !mismatch)
+            if (canSubmit && parsed.success)
               run(
                 "offer",
                 { terms: parsed.data, offer: o?.id, batch: b.id },
@@ -428,32 +438,19 @@ export function OfferForm({
           }}
         >
           {hint && (
-            <div className="intakeHint">
-              <b>Hasil pembacaan Pande</b>
-              <p>{hint}</p>
-              {flags.map((flag) => (
-                <p key={flag}>{flag}</p>
-              ))}
-              <p role="status">
-                {missing.length
-                  ? "Masih perlu diisi · " +
-                    missing.map((m) => m.label).join(", ")
-                  : "Semua isian wajib sudah terisi."}
-              </p>
-            </div>
-          )}
-          {mismatch && (
-            <button
-              type="button"
-              className="link"
-              onClick={() => setChat(true)}
-            >
-              Perbaiki bobot pada pesan
-            </button>
+            <Clarification
+              terms={v}
+              flags={flags}
+              mode={hint}
+              weightAlert={weightAlert}
+              revise={() => setChat(true)}
+              confirmZero={(key) => setV({ ...v, [key]: 0 })}
+            />
           )}
           <label>
             Nama pengepul
             <input
+              name="name"
               required
               maxLength={65}
               placeholder="Contoh: Pak Dedi"
@@ -497,17 +494,23 @@ export function OfferForm({
           </div>
           <h3>Biaya yang kamu bayar (Rp)</h3>
           <div className="two">{costs.map((k) => field(k, costNames[k]))}</div>
-          {parsed.success && (
+          {parsed.success && !weightAlert && (
             <div className="bar notice">
               Estimasi bersih{" "}
               <strong>{rp(calc(b.weight, parsed.data).net)}</strong>
             </div>
           )}
           <label className="check">
-            <input type="checkbox" required />
+            <input
+              type="checkbox"
+              required
+              checked={reviewed}
+              disabled={!parsed.success || !!weightAlert}
+              onChange={(e) => setReviewed(e.target.checked)}
+            />
             Saya sudah memeriksa bobot, susut, dan semua biaya.
           </label>
-          <button className="btn" disabled={!parsed.success || mismatch}>
+          <button className="btn" disabled={!canSubmit}>
             Simpan &amp; analisis <ArrowRight />
           </button>
         </form>

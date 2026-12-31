@@ -1332,17 +1332,85 @@ dialog::backdrop {
 }
 .intakeHint {
   display: grid;
-  gap: 6px;
-  padding: 14px;
-  border-radius: 14px;
-  background: #fff2d5;
+  min-width: 0;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #fff5dc;
+  border: 1px solid #eedcb0;
+}
+.intakeHint.intakeReady {
+  background: #f1f6ea;
+  border-color: #d3e2c5;
+}
+.intakeHeading,
+.intakeActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.intakeHeading .pande {
+  width: 46px;
+  height: 48px;
+  object-fit: contain;
+  flex: none;
+}
+.intakeHeading b,
+.intakeHint small {
+  display: block;
+}
+.intakeHint small {
+  margin-top: 4px;
+  color: #535941;
+  line-height: 1.5;
 }
 .intakeHint p {
   font-size: 14px;
+  line-height: 1.5;
 }
-.intakeHint p:last-child {
-  color: #60440d;
+.intakeHint [role="status"] p {
+  color: #253f2a;
   font-weight: 800;
+  font-size: 15px;
+}
+.intakeWarnings {
+  padding-left: 10px;
+  border-left: 3px solid #bc722a;
+  display: grid;
+  gap: 6px;
+}
+.intakeWarnings p {
+  color: #704210;
+  font-size: 13px;
+}
+.intakeActions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.intakeHint button.link {
+  min-height: 44px;
+  padding: 8px 12px;
+  background: #fffef9;
+  border: 1px solid #cbdbc1;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #215933;
+  gap: 5px;
+}
+.intakeHint button.link:first-child {
+  color: white;
+  background: #265c35;
+  border-color: #265c35;
+}
+.intakeHint button.link svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 400px) {
+  .intakeActions button {
+    width: 100%;
+  }
 }
 .statusLine {
   display: block;

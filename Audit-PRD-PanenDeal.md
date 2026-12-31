@@ -22,6 +22,24 @@ Semua bagian §2.1 memiliki implementasi. **Tersedia** berarti alur utamanya dap
 
 Delapan alamat tampilan pada §3.1 sudah dapat dirutekan. Arsitektur memakai rute aplikasi bersama untuk aksi panen dan sesi. Status dan sebagian besar dokumen masih disimpan per akun. Daftar pekerjaan ini tidak memasukkan fitur di luar lingkup §2.2 seperti pembayaran, dasbor pengepul serta OCR.
 
+### Hasil audit klarifikasi Pande dan kesiapan tim
+
+Enam dari sebelas bagian memiliki alur utama yang tersedia. Lima masih sebagian. Angka ini menghitung bagian MVP dengan bobot sama dan belum mengukur kesiapan produksi.
+
+| Skenario | Dampak sebelum perbaikan | Pemeriksaan saat ini |
+|---|---|---|
+| Bobot disebut dua kali atau berbeda dari stok | Pembacaan dapat memilih angka pertama dan tetap menampilkan estimasi. | [Pemeriksaan pesan](src/lib/intake.ts) mengenali bobot yang bertentangan. [Formulir](src/components/Trade.tsx) menahan estimasi dan penyimpanan sampai pesan diperbaiki. |
+| Harga, susut atau biaya belum jelas | Daftar isian belum menunjukkan pertanyaan berikutnya. | [Klarifikasi Pande](src/components/Clarification.tsx) menampilkan pertanyaan berurutan dan tombol menuju isian. Pengguna dapat mengonfirmasi nol per komponen. |
+| Hasil model berbeda dari pembacaan lokal | Angka tertentu dapat lolos karena nilai tersebut valid secara format. | Angka yang bertentangan diminta ulang. Angka model yang tidak ditemukan dalam pesan disaring. Nilai yang sama masih bisa memiliki arti berbeda sehingga petani tetap harus memeriksa hasil. |
+| Isian berubah setelah dicentang | Tanda sudah diperiksa dapat bertahan sesudah penyuntingan. | Centang dihapus setiap kali isian diubah. [Skenario Chrome](tests/clarify.spec.ts) memeriksa estimasi, koreksi dan status tombol simpan. |
+| Penyiapan lingkungan tim | Berkas pribadi berpotensi ikut disalin saat membagikan konfigurasi. | [Templat](.env.example) telah dipisahkan dari profil pribadi. [Tes konfigurasi](tests/plan.test.mjs) memeriksa 13 nama variabel dan memastikan mode lokal. |
+
+**Batas pemeriksaan.** Pande mendukung pola angka Indonesia dan klarifikasi melalui formulir. Kalimat bebas yang panjang, ejaan angka lengkap, dan beberapa tawaran dalam satu pesan masih memerlukan tinjauan manual. Masukkan satu pengepul per pesan. Integrasi Gemini untuk ekstraksi dan pelafalan di perangkat pengguna memerlukan pengujian terpisah.
+
+**Prioritas teknis berikutnya menurut §9.1.** Sebelum webhook eksternal diperluas, cek resolusi DNS tujuan dan pastikan koneksi hanya menggunakan alamat publik yang telah diperiksa. [Pengiriman saat ini](src/lib/delivery.ts) membatasi tujuan ke konfigurasi pengelola dan menolak pengalihan. [Konfigurasi header aplikasi](next.config.ts) belum menetapkan CSP ketat. Verifikasi akses masuk melalui kotak surat nyata dan ukur pertumbuhan jurnal akun sebelum uji lapangan.
+
+**Bukti uji lokal 31 Desember 2026.** Pemeriksaan TypeScript dan build produksi berhasil. Sebanyak 51 tes unit dan integrasi serta 22 skenario Chrome lulus. Uji klarifikasi memakai lebar 360 piksel dan dua permintaan ekstraksi lokal. Pada uji harga dari komputer pengembangan, cache panel berisi cabai merah keriting Jawa Timur Rp42.411/kg dan API memberikan acuan nasional Rp60.765/kg untuk panen DKI Jakarta, keduanya bertanggal 31 Desember. Angka ini hanya mencatat hasil uji jaringan saat itu. Arsip bawaan dan cakupan 38 provinsi tetap terpisah.
+
 ### Fitur suara tambahan
 
 PRD §2.2 menempatkan dikte di luar kebutuhan MVP. Atas permintaan pemilik, [kontrol suara Pande](src/components/Voice.tsx) kini menyediakan dikte bahasa Indonesia ke pesan yang bisa diedit dan pembacaan hasil kalkulasi untuk tawaran terpilih. Keduanya opsional. Semua pemeriksaan dan persetujuan masih melalui antarmuka biasa. [Pengujian otomatis](tests/voice.spec.ts) menggunakan simulasi API suara. Akurasi transkripsi dan pelafalan pada perangkat petani masih memerlukan uji lapangan.

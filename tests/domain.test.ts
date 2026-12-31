@@ -132,3 +132,65 @@ test("Satuan lisan tetap melewati pemeriksaan harga, susut, dan biaya ambigu", (
     undefined,
   );
 });
+test("Klarifikasi bobot membedakan persamaan satuan, rentang dan stok ganda", () => {
+  for (const quantity of [
+    "1.200 kg atau 800 kg",
+    "800 sampai 1.200 kg",
+    "1.2 ton",
+    "0 kg",
+    "1 ton dan 2 kuintal",
+    "-3 kilo",
+    "900-1200 kg",
+  ]) {
+    const r = finalizeReading(
+      "Pak Budi nawar " + quantity + " cabai 28rb/kg tanpa susut",
+      "lokal",
+    );
+    assert.ok(r.weightIssue, quantity);
+    assert.equal(r.weight, undefined);
+  }
+  const r = finalizeReading(
+    "Bu Sari 1.200 kilo setara 1,2 ton harga 27 ribu per kilogram",
+    "lokal",
+  );
+  assert.equal(r.weightIssue, undefined);
+  assert.equal(r.weight, 1200);
+  assert.equal(r.partial.price, 27000);
+  assert.equal(
+    finalizeReading("Bu Sari Rp27.000/kg", "lokal").weightIssue,
+    undefined,
+  );
+});
+test("Dua angka susut atau ongkir perlu dijawab lagi, biaya kosong tidak otomatis nol", () => {
+  const r = finalizeReading(
+    "Pak Dedi nawar 28rb/kg, susut 3 persen atau 5 persen, ongkir 300 ribu, ongkir 400 ribu",
+    "lokal",
+  );
+  assert.equal(r.partial.price, 28000);
+  assert.equal(r.partial.shrink, undefined);
+  assert.equal(r.partial.transport, undefined);
+  assert.equal(r.partial.labor, undefined);
+  assert.deepEqual(r.missing[0], {
+    key: "shrink",
+    label: "Susut",
+    question: "Berapa persen susut yang disepakati?",
+  });
+  assert.ok(r.missing.every((m) => m.question.endsWith("?")));
+});
+test("Angka dari model yang tidak didukung atau bertentangan tidak masuk estimasi", () => {
+  const result = finalizeReading(
+    "Pak Dedi 1,2 ton, 29 ribu per kilogram, susut 3 persen",
+    "uji",
+    {
+      weight: 900,
+      partial: { price: 31000, shrink: 4, transport: 120000, commission: 0 },
+    },
+  );
+  assert.equal(result.weight, undefined);
+  assert.ok(result.weightIssue);
+  assert.deepEqual(result.partial, { name: "Pak Dedi" });
+  assert.equal(result.missing[0].key, "price");
+  const malformed = finalizeReading("Pak Dedi Rp28.5/kg ongkir 12.00", "lokal");
+  assert.equal(malformed.partial.price, undefined);
+  assert.equal(malformed.partial.transport, undefined);
+});

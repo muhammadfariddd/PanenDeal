@@ -375,7 +375,7 @@ export function readNumber(s: string) {
   const match = s
     .toLowerCase()
     .trim()
-    .match(/^([\d.,]+)\s*(juta|jt|ribu|rb|k)?$/);
+    .match(/^((?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?)\s*(juta|jt|ribu|rb|k)?$/);
   if (!match) return NaN;
   return (
     Number(match[1].replace(/\./g, "").replace(",", ".")) *
@@ -383,12 +383,25 @@ export function readNumber(s: string) {
   );
 }
 const unit = String.raw`([\d]+(?:[.,]\d+)*\s*(?:ribu|rb|juta|jt|k\b)?)`;
+export function offeredWeights(text: string) {
+  return [
+    ...text.matchAll(
+      /(-?\d+(?:[.,]\d+)*)\s*(kg|kilogram|kilo|ton|kuintal)\b/gi,
+    ),
+  ].map((match) => {
+    const unit = match[2].toLowerCase();
+    const value =
+      readNumber(match[1]) *
+      (unit === "ton" ? 1000 : unit === "kuintal" ? 100 : 1);
+    return Math.round(value * 100) / 100;
+  });
+}
 export function parseMessage(text: string) {
   const name = text.match(/(?:pak|ibu|bu|ud|mas|mbak)\s+[\p{L}'-]+/iu)?.[0];
   // Remove quantities and cost clauses before looking for a price. Do not allow
   // a partial match to fall back to the first digits of a weight.
   const offer = text
-    .replace(/[\d]+(?:[.,]\d+)*\s*(?:kg|kilogram|ton|kuintal)\b/gi, " ")
+    .replace(/[\d]+(?:[.,]\d+)*\s*(?:kg|kilogram|kilo|ton|kuintal)\b/gi, " ")
     .split(
       /\b(?:ongkir|angkut|transportasi|karung|kemasan|komisi|buruh|bongkar)\b/i,
     )[0];
@@ -404,13 +417,7 @@ export function parseMessage(text: string) {
     text.match(
       /(?:susut|kadar air|potongan berat)\s*(?:sebesar|:)?\s*(\d+(?:[.,]\d+)?)\s*%/i,
     )?.[1] ?? text.match(/(\d+(?:[.,]\d+)?)\s*%\s*susut/i)?.[1];
-  const quantity = text.match(
-    /(\d+(?:[.,]\d+)*)\s*(kg|kilogram|ton|kuintal)\b/i,
-  );
-  const weight = quantity
-    ? readNumber(quantity[1]) *
-      ({ ton: 1000, kuintal: 100 }[quantity[2].toLowerCase()] ?? 1)
-    : undefined;
+  const [weight] = offeredWeights(text);
   const partial: Partial<Terms> = {
     name,
     price: price ? readNumber(price) : undefined,
@@ -452,7 +459,7 @@ export function parseMessage(text: string) {
   }
   return {
     partial,
-    weight: weight === undefined ? undefined : Math.round(weight * 100) / 100,
+    weight,
   };
 }
 

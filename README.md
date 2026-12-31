@@ -40,6 +40,19 @@ Buka [PanenDeal di port 3140](http://127.0.0.1:3140). Bila dependensi sudah terp
 
 Pilih **Coba Demo Gratis**. Kredensial tidak diperlukan. Setiap sesi demo mendapat data sintetis sendiri dan berlaku hingga 24 jam atau sampai keluar. Untuk kembali ke kondisi awal, buka **Pengaturan → Atur ulang demo**. Untuk catatan yang bisa diakses kembali, masuk melalui **Masuk → Daftar gratis**. Tampilan beranda aplikasi ada di `/dashboard`.
 
+### Konfigurasi untuk anggota tim
+
+Untuk salinan proyek yang baru, salin [templat pengembangan](.env.example) menjadi `.env.local` di sebelah `package.json`. Jika menerima paket tim, berkas `.env` di dalam ZIP berisi nilai awal yang sama. Simpan sebagai `.env.local` agar Next.js dan perintah pemeriksaan konfigurasi memakai berkas yang sama. Pertahankan konfigurasi pribadi yang sudah ada.
+
+```powershell
+if (-not (Test-Path -LiteralPath .env.local)) {
+  Copy-Item -LiteralPath .env.example -Destination .env.local
+}
+npm.cmd run cloud:plan
+```
+
+Pada salinan baru dengan templat bawaan dan tanpa konfigurasi eksternal, seluruh baris hasil pemeriksaan bertanda **LOKAL**. Pengujian templat memeriksa nama variabel serta memastikan kunci, tujuan webhook, dan data koneksi kosong. Untuk menguji Panel Harga, isi `BAPANAS_FEED_URL=panel` di berkas pribadi lalu mulai ulang server. Integrasi lain membutuhkan akses pengembangan masing-masing anggota. Gunakan templat kosong untuk berbagi konfigurasi. Jangan kirim berkas pribadi, profil cloud, atau database.
+
 ## Verifikasi Gemini dan Supabase
 
 [Buka laporan uji Gemini di peramban](Bukti-Uji-Gemini.html) untuk membandingkan jejak dua skenario dari Chrome. Laporan memuat data sintetis dan tangkapan layar hasil uji. Model `gemini-3.5-flash-lite` memanggil empat alat dalam dua permintaan untuk perbandingan. Saat petani meminta tawar balik, lima alat dipanggil dalam tiga permintaan. Draf Rp29.000/kg muncul di halaman persetujuan dan pengujian berhenti sebelum mengirim pesan.
@@ -138,6 +151,12 @@ Lihat [audit PRD dan prioritas lomba](Audit-PRD-PanenDeal.md). Untuk memeriksa f
 4. Pilih **Catat balasan**. Dalam simulasi, anggap pengepul menerima usul. Gunakan harga draf, periksa kembali biaya dan simpan. Hasil baru Rp32.610.000 atau Rp210.000 di atas Bu Sari.
 5. Pilih **Konfirmasi kesepakatan** untuk pengepul terpilih. Sesudah persetujuan akhir, panen terkunci. Di **Riwayat**, pilih hasil negosiasi **Bersih naik** dan komoditas **Cabai Merah Keriting**. Selisih dari harga awal Pak Hendra adalah Rp1.140.000. Unduh nota PDF dari rincian atau riwayat. Nota adalah catatan pengguna dan tidak memverifikasi pembayaran.
 6. Coba juga **Catat Panen → Tambah Tawaran → Dari pesan**. Teks seperti “Pak Dedi nawar Rp28.000/kg, susut 5%, ongkir Rp350.000, karung Rp100.000” akan mengisi sebagian formulir. Isilah komponen yang belum diketahui. Gunakan nol hanya jika tidak ada biaya. Periksa hasil pembacaan sebelum menyimpan.
+
+### Mencoba klarifikasi angka
+
+Di **Tambah Tawaran → Dari pesan**, coba “Pak Dedi nawar 1,2 ton cabai 28rb/kg atau 29rb/kg, ongkir 350 ribu, tanpa biaya tambahan” untuk stok 1.200 kg. Pilih **Baca tawaran**, lalu **Isi harga per kg** untuk menuju kolom yang perlu diperiksa. Jika harga yang benar Rp29.000 dan pengepul menyatakan tidak ada susut, pilih **Tanpa susut**. Estimasi bersih menjadi Rp34.450.000. Jika ada biaya atau susut, masukkan nilai sebenarnya.
+
+Pesan yang menyebut dua bobot berbeda perlu diperbaiki sebelum estimasi muncul. Bila bobot tidak disebutkan, formulir tetap menggunakan seluruh stok yang tertera. Perubahan isian membatalkan centang pemeriksaan. Menjawab pertanyaan tidak mengirim pesan atau menyimpan tawaran. [Uji klarifikasi](tests/clarify.spec.ts) memakai mode lokal, berhenti sebelum menyimpan, dan menutup sesi demo.
 
 ### Dikte dan pembacaan suara Pande
 
