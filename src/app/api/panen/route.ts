@@ -1,3 +1,4 @@
+import { limits, networkToken, fingerprint } from "@/lib/limits";
 import { history } from "@/lib/ledger";
 import { webhookConfig, dispatch, envelope, target } from "@/lib/delivery";
 import { receipt, hasStorage } from "@/lib/receipt";
@@ -23,21 +24,20 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 30;
 const ok = Response.json.bind(Response);
-const rate = new Map<string, { until: number; n: number }>();
-function limit(k: string, n: number) {
-  if (rate.size > 2000)
-    for (const [id, v] of rate) if (v.until < Date.now()) rate.delete(id);
-  let bucket = rate.get(k);
-  if (!bucket || bucket.until < Date.now()) {
-    bucket = { until: Date.now() + 60000, n: 0 };
-    rate.set(k, bucket);
-  }
-  if (++bucket.n > n)
-    throw new Problem("Terlalu banyak permintaan. Tunggu sebentar.", 429);
-}
 function failed(e: unknown) {
   if (e instanceof Problem)
-    return ok({ error: e.message }, { status: e.status });
+    return ok(
+      { error: e.message },
+      {
+        status: e.status,
+        headers: e.retryAfter
+          ? {
+              "Retry-After": String(e.retryAfter),
+              "Cache-Control": "private, no-store",
+            }
+          : undefined,
+      },
+    );
   if (e instanceof z.ZodError || e instanceof SyntaxError)
     return ok(
       { error: "Periksa isian, angka, dan batas nilainya." },
@@ -147,14 +147,15 @@ export async function POST(req: Request) {
       return ok({ ok: true });
     }
     if (["register", "login", "demo"].includes(action)) {
-      limit("auth-" + (req.headers.get("x-real-ip") || "local"), 20);
+      const network = networkToken(req);
+      await limits.require("auth", network);
       const p =
         action === "register"
           ? profileSchema.extend({ province: z.enum(provinces) }).parse(payload)
           : undefined;
       const c = action === "demo" ? undefined : credentials.parse(payload);
-      const attempts = "login-" + (req.headers.get("x-real-ip") || "local");
-      if (action === "login") limit(attempts, 5);
+      const reservation =
+        action === "login" ? await limits.require("login", network) : undefined;
       const result = await auth(
         action,
         c?.email,
@@ -169,7 +170,9 @@ export async function POST(req: Request) {
           status: 202,
           headers: { "Cache-Control": "no-store" },
         });
-      if (action === "login") rate.delete(attempts);
+      if (reservation)
+        await limits.releaseLogin(network, reservation).catch(() => {});
+      await limits.purge().catch(() => {});
       return ok({ ok: true });
     }
     const { id, data } = await getUser();
@@ -280,11 +283,11 @@ export async function POST(req: Request) {
           409,
         );
       if (action === "extract") {
-        limit(id, 15);
-        return ok(await extract(message.parse(payload.text)));
+        const text = message.parse(payload.text);
+        await limits.require("pande", fingerprint("account", id));
+        return ok(await extract(text));
       }
       if (action === "offer" || action === "analyze") {
-        limit(id, 15);
         if (payload.offer && !offer) throw new Problem("Tawaran tidak ada.");
         if (!offer && batch.offers.length >= 10)
           throw new Problem("Maksimal 10 tawaran per panen.");
@@ -307,12 +310,20 @@ export async function POST(req: Request) {
               : "Nama pengepul sudah ada. Pilih ubah tawaran.",
           );
         const oid = offer?.id ?? crypto.randomUUID();
+        const target = z
+          .number()
+          .int()
+          .min(1)
+          .max(1e13)
+          .optional()
+          .parse(payload.target);
+        await limits.require("pande", fingerprint("account", id));
         const trace = await analyze(
           data,
           batch,
           t,
           oid,
-          z.number().int().min(1).max(1e13).optional().parse(payload.target),
+          target,
           payload.waive === true,
         );
         if (action === "offer") supersede(batch);

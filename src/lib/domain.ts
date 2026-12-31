@@ -139,6 +139,8 @@ export type Trace = {
   fallbackReason?:
     | "NOT_CONFIGURED"
     | "RATE_LIMIT"
+    | "APP_LIMIT"
+    | "LIMIT_UNAVAILABLE"
     | "ACCESS"
     | "TIMEOUT"
     | "MODEL"

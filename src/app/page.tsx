@@ -78,7 +78,7 @@ const faq = [
   ],
   [
     "Apa yang terjadi jika AI tidak tersedia?",
-    "Formulir, kalkulator, simulasi, dan pencatatan tetap bisa digunakan. Kamu bisa melihat mode yang digunakan di detail proses Pande.",
+    "Ketika jatah AI habis, Pande tetap menghitung hasil bersih dan menyiapkan draf secara lokal. Buka Detail teknis agen untuk melihat alasan dan jumlah panggilan model. Setiap akun memiliki batas 10 permintaan Pande per menit.",
   ],
   [
     "Komoditas apa saja yang bisa dicatat?",

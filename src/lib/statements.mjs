@@ -1,4 +1,29 @@
 // Shared, fixed SQL. The HTTPS transport sends an operation name and bound values only.
+// Fixed identifiers only. SQLite uses the same conflict and expiry rules as Postgres.
+export const dailyModelLimit = 100;
+export const limitColumns = `scope text primary key, hits integer not null check(hits>=0),
+  expires bigint not null, daily_hits integer not null check(daily_hits>=0),
+  day_tag text not null, seen bigint not null`;
+export function limitStatements(pg = true) {
+  const table = pg ? "pd_internal.pd_limits" : "pd_limits";
+  return {
+    // One atomic reservation for both windows. A denied request increments neither.
+    reserveLimit: `insert into ${table} as bucket(scope,hits,expires,daily_hits,day_tag,seen)
+      values ($1,1,$2,1,$3,$4)
+      on conflict(scope) do update set
+        hits=case when bucket.expires<=excluded.seen then 1 else bucket.hits+1 end,
+        expires=case when bucket.expires<=excluded.seen then excluded.expires else bucket.expires end,
+        daily_hits=case when excluded.day_tag='' or bucket.day_tag<excluded.day_tag then 1 else bucket.daily_hits+1 end,
+        day_tag=excluded.day_tag, seen=excluded.seen
+      where (bucket.expires<=excluded.seen or bucket.hits<$5)
+        and (excluded.day_tag='' or bucket.day_tag<excluded.day_tag or
+          (bucket.day_tag=excluded.day_tag and bucket.daily_hits<${dailyModelLimit}))
+      returning expires`,
+    limitHealth: `select scope from ${table} where 1=0`,
+    releaseLogin: `update ${table} set hits=hits-1 where scope=$1 and expires=$2 and hits>0`,
+    purgeLimits: `delete from ${table} where day_tag='' and expires<=$1`,
+  };
+}
 export const statements = Object.freeze({
   health: "select 1 as status",
   readSession:
@@ -56,6 +81,7 @@ export function ledgerStatement(result, legacy = false, pg = true) {
 }
 export const operations = Object.freeze({
   ...statements,
+  ...limitStatements(),
   ...Object.fromEntries(
     Object.keys(filters).flatMap((key) => [
       ["history_" + key, ledgerStatement(key)],

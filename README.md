@@ -72,12 +72,29 @@ Gunakan **Buka-Konfigurasi.cmd** di direktori proyek untuk membuka profil Window
 
 ### Cara koneksi Edge bekerja
 
-- Supabase menjalankan migrasi `panendeal_initial_ledger` dari `pgSetup` di `src/lib/postgres.ts`. Skema menyimpan lima tabel privat. RLS aktif tanpa kebijakan klien dan akses langsung dicabut. Pemeriksaan pemilik catatan dijalankan di server Next.js.
+- Supabase menjalankan migrasi `panendeal_initial_ledger` dari `pgSetup` di `src/lib/postgres.ts`. Kelima tabel aplikasi dilengkapi migrasi `panendeal_shared_limits` dari `limitSetup` untuk tabel penghitung `pd_internal.pd_limits`. RLS aktif tanpa kebijakan klien dan akses langsung dicabut. Pemeriksaan pemilik catatan dijalankan di server Next.js.
 - Fungsi Edge `panendeal` menerima nama operasi yang telah ditentukan di `src/lib/statements.mjs` dan parameter terikat. Ia menolak permintaan tanpa kunci server. Layanan menggunakan [variabel lingkungan bawaan Supabase](https://supabase.com/docs/guides/functions/secrets) untuk database dan Storage. Bucket `panendeal-nota` menerima PDF privat maksimum 2 MiB.
 - Mode Edge menggunakan `PANENDEAL_EDGE_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` dan `SUPABASE_ATTACHMENT_BUCKET=panendeal-nota`. Kosongkan `DATABASE_URL` dan `SUPABASE_SECRET_KEY` pada mode ini. Kode yang dijalankan pada peramban tidak memerlukan rahasia.
 - Sumber fungsi ada di `scripts/panendeal-edge.mjs`. Pada deployment, bundel dengan `src/lib/statements.mjs` sebagai `./statements.mjs`, sesuaikan jalur impornya dan ganti `__EDGE_SHA256__` dengan digest SHA-256 heksadesimal dari teks kunci server acak 64 karakter heksadesimal. Autentikasi fungsi memeriksa kunci melalui header `x-pd-server`. Verifikasi JWT gateway dinonaktifkan untuk fungsi ini. Jangan pasang kode dengan pemeriksaan kunci dinonaktifkan. Saat merotasi kunci, perbarui digest fungsi dan profil server bersama.
 - Dua akun uji sementara dengan email terkonfirmasi telah menguji login, riwayat, penguncian dan penolakan akses silang. Akun dan dua PDF uji kemudian dibersihkan. Kedua URL produksi sudah diperiksa di dashboard. Penerimaan email dan perjalanan tautan dari kotak masuk nyata masih perlu diuji sebelum mengundang pengguna. Gunakan [pengaturan URL Auth](https://supabase.com/docs/guides/auth/redirect-urls).
 - Untuk menguji dua server yang sedang menyala, gunakan `$env:PD_DUAL_TEST='1'` lalu `npm.cmd run e2e -- tests/preview.spec.ts`. Kode `scripts/two-accounts.mjs` mengekspor `verifyAccounts` untuk sepasang akun uji terkonfirmasi. Uji ini menulis kesepakatan sungguhan dalam lingkungan uji. Gunakan hanya akun khusus QA.
+
+### Pengaman kuota Pande
+
+| Lingkup | Batas internal PanenDeal | Ketika habis |
+|---|---|---|
+| Daftar, demo, dan masuk dari satu alamat jaringan | 20 permintaan per menit secara gabungan | HTTP 429 dan petunjuk waktu tunggu |
+| Login dari satu alamat jaringan | 5 percobaan gagal per menit | HTTP 429. Login yang berhasil melepaskan slotnya sendiri |
+| Baca pesan, simpan dan analisis tawaran, serta simulasi oleh agen | 10 permintaan gabungan per akun per menit | HTTP 429 dengan `Retry-After: 60`. Rincian panen dan acuan harga tetap bisa dibaca |
+| Panggilan model seluruh instans dengan basis data yang sama | 10 per menit dan 100 per hari | Pande beralih ke kalkulator atau pembacaan pesan lokal |
+
+Periode satu menit dimulai saat permintaan pertama. Setiap langkah yang memerlukan model memakai satu slot, termasuk ekstraksi teks. Panggilan yang gagal tetap menghabiskan slot. Penolakan karena batas internal, masalah akses ke penghitung model, dan respons 429 dari penyedia dibedakan di **Detail teknis agen**. Jika akses akun atau penghitung permintaan akun gagal, layanan menolak permintaan tersebut.
+
+Batas tersebut adalah kebijakan aplikasi. [Kuota Gemini](https://ai.google.dev/gemini-api/docs/rate-limits) berlaku untuk proyek, dengan pergantian hari pada tengah malam waktu Pasifik. Periksa kuota asli di AI Studio. Pemakaian di luar PanenDeal dan jumlah token tidak dihitung oleh aplikasi. Penghitung tidak mengubah paket atau penagihan.
+
+Di Vercel, server mengubah [alamat jaringan dari header platform](https://vercel.com/docs/headers/request-headers#x-real-ip) dan ID akun menjadi penanda HMAC sebelum menyimpan penghitung. Koneksi langsung lokal memakai satu kelompok jaringan. Baris menit yang kedaluwarsa dibersihkan saat autentikasi berhasil. Baris Gemini dipakai ulang. Satu operasi basis data menangani perebutan slot terakhir. SQLite dan PostgreSQL menggunakan aturan yang sama.
+
+Urutan peluncuran untuk proyek baru adalah skema awal, `limitSetup`, pembaruan Edge Function dengan daftar operasi yang sama, `npm.cmd run preview:check`, lalu aplikasi. Rute `/api/health` juga memeriksa keterbacaan tabel penghitung tanpa mengembalikan datanya. Mode PostgreSQL langsung memasang tabel saat koneksi pertama. Pengujian `npm run test:postgres` memakai basis data uji tersendiri di localhost.
 
 ## Perintah demo dan alternatif konfigurasi langsung
 

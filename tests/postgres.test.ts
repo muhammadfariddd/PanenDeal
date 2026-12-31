@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
+import { limiter } from "../src/lib/limits";
 import { postgresStore } from "../src/lib/postgres";
 import { ledger, seed } from "../src/lib/domain";
 
@@ -17,6 +18,25 @@ test("PostgreSQL memisahkan akun, mengunci catatan dan menolak entri kedua", asy
   const id = randomUUID(),
     other = randomUUID();
   try {
+    const [privateCounter] =
+      await sql`select relrowsecurity from pg_class where oid='pd_internal.pd_limits'::regclass`;
+    assert.equal(privateCounter.relrowsecurity, true);
+    const [exposure] =
+      await sql`select count(*)::int as grants from information_schema.table_privileges where table_schema='pd_internal' and table_name='pd_limits' and grantee in ('PUBLIC','anon','authenticated','service_role')`;
+    assert.equal(exposure.grants, 0);
+    const limits = limiter(
+      async (q, ...args) => Array.from(await sql.unsafe(q, args)),
+      true,
+    );
+    const results = await Promise.allSettled(
+      Array.from({ length: 24 }, () => limits.require("pande", id)),
+    );
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, 10);
+    assert.equal(
+      results.filter((r) => r.status === "rejected" && r.reason.status === 429)
+        .length,
+      14,
+    );
     const tables =
       await sql`select relname,relrowsecurity from pg_class where relnamespace='public'::regnamespace and relname in ('pd_users','pd_deals','pd_receipts','pd_sessions','pd_prices')`;
     assert.equal(tables.length, 5);
@@ -59,6 +79,7 @@ test("PostgreSQL memisahkan akun, mengunci catatan dan menolak entri kedua", asy
       1,
     );
   } finally {
+    await sql`delete from pd_internal.pd_limits where scope=${"pande:" + id}`;
     await sql`delete from pd_users where id in (${id},${other})`;
     await sql.end();
   }

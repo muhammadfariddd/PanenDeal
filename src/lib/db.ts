@@ -1,5 +1,5 @@
 import { edgeQuery, serverSettings } from "./edge.mjs";
-import { statements } from "./statements.mjs";
+import { statements, limitColumns } from "./statements.mjs";
 import { randomBytes, scrypt, createHash, timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +15,8 @@ const sessionCookie = process.env.PANENDEAL_EDGE_KEY
   ? "pd_cloud_token"
   : "pd_token";
 const schema = [
+  `create table if not exists pd_limits (${limitColumns})`,
+  "create index if not exists pd_limit_expiry on pd_limits(expires) where day_tag=''",
   "create table if not exists pd_prices (lookup text primary key,content text not null,expires bigint not null)",
   "create table if not exists pd_users (id text primary key,email text unique,secret text not null,data text not null,revision integer not null)",
   "create table if not exists pd_receipts(id text primary key,owner text not null references pd_users(id) on delete cascade,proof text not null,received bigint,created bigint not null)",
@@ -22,7 +24,7 @@ const schema = [
   "create index if not exists pd_session_owner on pd_sessions(owner)",
 ];
 const cache = globalThis as typeof globalThis & {
-  pdV4?: Promise<
+  pdV5?: Promise<
     (q: string, args: (string | number)[]) => Promise<Record<string, unknown>[]>
   >;
 };
@@ -52,9 +54,9 @@ async function connect() {
     db.prepare(q.replace(/\$\d+/g, "?")).all(...args);
 }
 export async function query(q: string, ...args: (string | number)[]) {
-  const current = (cache.pdV4 ??= connect());
+  const current = (cache.pdV5 ??= connect());
   const db = await current.catch((error) => {
-    if (cache.pdV4 === current) delete cache.pdV4;
+    if (cache.pdV5 === current) delete cache.pdV5;
     throw error;
   });
   return db(q, args);
@@ -71,6 +73,7 @@ export class Problem extends Error {
   constructor(
     message: string,
     public status = 400,
+    public retryAfter?: number,
   ) {
     super(message);
   }

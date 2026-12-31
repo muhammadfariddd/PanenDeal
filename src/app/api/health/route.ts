@@ -1,7 +1,7 @@
-import { query } from "@/lib/db";
+import { limits } from "@/lib/limits";
 export async function GET() {
   try {
-    await query("select 1 as status");
+    await limits.health();
     return Response.json(
       { ok: true },
       { headers: { "Cache-Control": "no-store" } },

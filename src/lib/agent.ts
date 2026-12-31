@@ -1,6 +1,7 @@
 import { generateText, isStepCount, tool } from "ai";
 import { google } from "@ai-sdk/google";
 import { z } from "zod";
+import { limits } from "./limits";
 import { cleanMessage, finalizeReading, requestsOverride } from "./intake";
 import {
   calc,
@@ -21,7 +22,20 @@ export function enabled() {
   return Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim());
 }
 
-export async function extract(message: string) {
+type ReserveCall = () => Promise<boolean>;
+async function modelBlock(reserve: ReserveCall) {
+  try {
+    return (await reserve()) ? undefined : ("APP_LIMIT" as const);
+  } catch {
+    return "LIMIT_UNAVAILABLE" as const;
+  }
+}
+
+export async function extract(
+  message: string,
+  model?: LanguageModel,
+  reserve: ReserveCall = limits.gemini,
+) {
   message = cleanMessage(message);
   if (requestsOverride(message))
     return {
@@ -30,11 +44,17 @@ export async function extract(message: string) {
         "Pisahkan instruksi dari data tawaran. Masukkan nama, harga, bobot, susut, dan biaya saja.",
       ],
     };
-  if (!enabled()) return finalizeReading(message, "Pembacaan lokal");
+  if (!enabled() && !model) return finalizeReading(message, "Pembacaan lokal");
+  const block = await modelBlock(reserve);
+  if (block)
+    return finalizeReading(
+      message,
+      "Pembacaan lokal · " + fallbackNotes[block],
+    );
   let found: { partial: Partial<Terms>; weight?: number } | undefined;
   try {
     await generateText({
-      model: google(modelId),
+      model: model ?? google(modelId),
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(10000),
       system:
@@ -57,7 +77,12 @@ export async function extract(message: string) {
         }),
       },
     });
-  } catch {}
+  } catch (e) {
+    return finalizeReading(
+      message,
+      "Pembacaan lokal · " + fallbackNotes[failureReason(e)],
+    );
+  }
   return finalizeReading(
     message,
     found ? modelId : "Pembacaan lokal · Gemini tidak tersedia",
@@ -72,6 +97,10 @@ type FallbackReason = NonNullable<Trace["fallbackReason"]>;
 const fallbackNotes: Record<FallbackReason, string> = {
   NOT_CONFIGURED: "Gemini belum terhubung.",
   RATE_LIMIT: "Batas permintaan Gemini tercapai.",
+  APP_LIMIT:
+    "Jatah panggilan AI PanenDeal telah tercapai. Pande tetap menghitung secara lokal.",
+  LIMIT_UNAVAILABLE:
+    "Jatah AI belum bisa diperiksa. Pande memakai perhitungan lokal.",
   ACCESS: "Gemini menolak akses.",
   TIMEOUT: "Gemini tidak merespons tepat waktu.",
   MODEL: "Model Gemini tidak tersedia.",
@@ -139,6 +168,7 @@ export async function analyze(
   target?: number,
   waive = false,
   model?: LanguageModel,
+  reserve: ReserveCall = limits.gemini,
 ): Promise<Trace> {
   const start = Date.now();
   const steps: Trace["steps"] = [];
@@ -282,7 +312,10 @@ export async function analyze(
   ];
   if (goal && goal > 0) required.push("simulate_counter");
   if (target) required.push("create_negotiation_proposal");
+  let calls = 0;
+  let blocked: FallbackReason | undefined;
   const report = (mode: string, note: string): Trace => ({
+    modelCalls: calls,
     mode,
     note,
     decision,
@@ -346,7 +379,12 @@ export async function analyze(
             "Buat draf untuk ditinjau, tanpa mengirim",
           ),
         },
-        prepareStep: () => {
+        // Every generation consumes its own slot. Never call the provider if
+        // the shared counter is unavailable, even partway through an analysis.
+        prepareStep: async () => {
+          blocked = await modelBlock(reserve);
+          if (blocked) throw new Error("Model budget");
+          calls++;
           const pending = required.filter(
             (k) => !steps.some((s) => s.tool === k),
           );
@@ -376,7 +414,7 @@ export async function analyze(
         return { ...report(modelId, note), modelCalls: response.steps.length };
       }
     } catch (e) {
-      reason = failureReason(e);
+      reason = blocked ?? failureReason(e);
     }
     steps.length = 0;
     draft = undefined;

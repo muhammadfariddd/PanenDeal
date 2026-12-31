@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { fingerprint, limiter } from "../src/lib/limits";
+import { limitColumns } from "../src/lib/statements.mjs";
 import { MockLanguageModelV4 } from "ai/test";
 import { analyze, extract, counterDecision } from "../src/lib/agent";
 import { seed, dateInput } from "../src/lib/domain";
@@ -140,6 +143,7 @@ test("Orkestrasi AI SDK dengan model uji memanggil alat dan berhenti pada propos
     32400000,
     false,
     model,
+    async () => true,
   );
   assert.deepEqual(
     trace.steps.map((s) => s.tool),
@@ -155,6 +159,30 @@ test("Orkestrasi AI SDK dengan model uji memanggil alat dan berhenti pada propos
   assert.equal(model.doGenerateCalls.length, 5);
   assert.equal(trace.modelCalls, 5);
   assert.equal(trace.fallbackReason, undefined);
+
+  i = 0;
+  let permits = 0;
+  const fallback = await analyze(
+    user,
+    { ...b, province: "" },
+    o,
+    o.id,
+    32400000,
+    false,
+    model,
+    async () => ++permits <= 2,
+  );
+  assert.equal(fallback.mode, "Kalkulator lokal");
+  assert.equal(fallback.fallbackReason, "APP_LIMIT");
+  assert.equal(fallback.modelCalls, 2);
+  assert.equal(model.doGenerateCalls.length, 7);
+  assert.equal(fallback.draft?.price, 29000);
+  assert.equal(fallback.decision?.net, 32610000);
+  assert.deepEqual(
+    fallback.steps.map((s) => s.tool),
+    keys,
+  );
+  assert.equal(b.logs.length, 0);
 });
 test("Gangguan model ditandai sebagai mode lokal dan analisis biasa tanpa draf", async () => {
   const model = new MockLanguageModelV4({
@@ -170,6 +198,7 @@ test("Gangguan model ditandai sebagai mode lokal dan analisis biasa tanpa draf",
     undefined,
     false,
     model,
+    async () => true,
   );
   assert.equal(trace.mode, "Kalkulator lokal");
   assert.equal(trace.fallbackReason, "RATE_LIMIT");
@@ -226,6 +255,7 @@ test("Perbandingan paralel berhenti setelah simulasi dan tanpa draf", async () =
     undefined,
     false,
     model,
+    async () => true,
   );
   assert.equal(trace.modelCalls, 2);
   assert.equal(model.doGenerateCalls.length, 2);
@@ -253,10 +283,11 @@ test("Jawaban tanpa alat dihitung ulang secara lokal", async () => {
     32400000,
     false,
     model,
+    async () => true,
   );
   assert.equal(trace.fallbackReason, "INCOMPLETE");
   assert.equal(trace.mode, "Kalkulator lokal");
-  assert.equal(trace.modelCalls, undefined);
+  assert.equal(trace.modelCalls, model.doGenerateCalls.length);
   assert.equal(trace.draft?.price, 29000);
   assert.equal(b.logs.length, 0);
 });
@@ -362,4 +393,107 @@ test("Pande memisahkan target, ongkir dan acuan tanpa mengubah harga pratinjau",
     undefined,
   );
   assert.equal(counterDecision(b.weight, o, 1e13, undefined, false), undefined);
+});
+
+test("Akses model tertutup saat penghitung bermasalah, kalkulator dan pembacaan lokal tetap jalan", async () => {
+  const model = new MockLanguageModelV4({
+    doGenerate: async () => {
+      throw Error("unexpected model");
+    },
+  });
+  const unavailable = async () => {
+    throw Error("hidden-details");
+  };
+  const trace = await analyze(
+    user,
+    { ...b, province: "" },
+    o,
+    o.id,
+    32400000,
+    false,
+    model,
+    unavailable,
+  );
+  assert.equal(trace.fallbackReason, "LIMIT_UNAVAILABLE");
+  assert.equal(trace.modelCalls, 0);
+  assert.equal(trace.draft?.price, 29000);
+  const msg = "Pak Hendra nawar Rp28.000/kg, susut 5%";
+  const reading = await extract(msg, model, async () => false);
+  assert.match(reading.mode, /Pembacaan lokal.*Jatah/);
+  assert.equal(reading.partial.price, 28000);
+  assert.doesNotMatch(
+    JSON.stringify([trace, await extract(msg, model, unavailable)]),
+    /hidden-details/,
+  );
+  assert.equal(model.doGenerateCalls.length, 0);
+});
+
+function counters() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("create table pd_limits (" + limitColumns + ")");
+  let clock = Date.parse("2026-07-01T06:00:00Z");
+  const start = () =>
+    limiter(
+      async (q, ...args) => db.prepare(q.replace(/\$\d+/g, "?")).all(...args),
+      false,
+      () => clock,
+    );
+  return {
+    db,
+    start,
+    advance: (ms: number) => {
+      clock += ms;
+    },
+  };
+}
+test("Dua instans berbagi jatah satu akun, login sukses melepas satu slot dan pembersihan hanya mengenai batas lama", async () => {
+  const { db, start, advance } = counters();
+  try {
+    const a = start(),
+      other = start();
+    const key = fingerprint("network", "192.0.2.1");
+    assert.doesNotMatch(key, /192\.0\.2/);
+    for (let i = 0; i < 10; i++) await a.require("pande", key);
+    await assert.rejects(other.require("pande", key), {
+      status: 429,
+      retryAfter: 60,
+    });
+    await other.require("pande", "other");
+    const first = await a.require("login", key);
+    for (let i = 0; i < 4; i++) await other.require("login", key);
+    await assert.rejects(a.require("login", key), { status: 429 });
+    await a.releaseLogin(key, first);
+    await other.require("login", key);
+    await assert.rejects(other.require("login", key), { status: 429 });
+    advance(60000);
+    await other.require("login", key);
+    await a.releaseLogin(key, first);
+    await a.purge();
+    const rows = db.prepare("select hits from pd_limits").all();
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].hits, 1);
+    await other.require("pande", key);
+  } finally {
+    db.close();
+  }
+});
+test("Batas 10 panggilan model per menit dan 100 per hari memakai tengah malam Pasifik", async () => {
+  const { db, start, advance } = counters();
+  try {
+    const a = start(),
+      b = start();
+    for (let i = 0; i < 10; i++) {
+      for (let j = 0; j < 10; j++) assert.equal(await a.gemini(), true);
+      assert.equal(await b.gemini(), false);
+      advance(60000);
+      await a.purge();
+    }
+    assert.equal(await b.gemini(), false);
+    advance(50 * 60000 - 1);
+    assert.equal(await a.gemini(), false);
+    advance(1);
+    assert.equal(await b.gemini(), true);
+  } finally {
+    db.close();
+  }
 });

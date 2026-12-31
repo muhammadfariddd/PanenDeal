@@ -1,4 +1,21 @@
 import postgres from "postgres";
+import { limitColumns } from "./statements.mjs";
+
+// Also install this block on existing projects, without replaying the ledger setup.
+export const limitSetup = `
+create schema if not exists pd_internal;
+revoke all on schema pd_internal from public;
+create table if not exists pd_internal.pd_limits (${limitColumns});
+create index if not exists pd_limit_expiry on pd_internal.pd_limits(expires) where day_tag='';
+alter table pd_internal.pd_limits enable row level security;
+revoke all on pd_internal.pd_limits from public;
+do $roles$
+declare principal text;
+begin
+  for principal in select rolname from pg_roles where rolname in ('anon','authenticated','service_role') loop
+    execute format('revoke all on pd_internal.pd_limits from %I',principal);
+  end loop;
+end $roles$;`;
 
 // The app server owns the tables. No Supabase browser role may query them.
 // Keep the DDL in a single transaction, including the initial ledger projection.
@@ -94,6 +111,9 @@ export async function postgresStore(url: string) {
       const [status] =
         await tx`select to_regclass('public.pd_deals') is not null and exists (select 1 from pg_trigger where tgrelid=to_regclass('public.pd_users') and tgname='pd_project_deals' and tgenabled<>'D') as ready`;
       if (!status.ready) await tx.unsafe(pgSetup).simple();
+      const [limits] =
+        await tx`select to_regclass('pd_internal.pd_limits') is not null as ready`;
+      if (!limits.ready) await tx.unsafe(limitSetup).simple();
     });
     return sql;
   } catch (e) {

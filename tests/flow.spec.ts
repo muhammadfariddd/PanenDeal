@@ -450,3 +450,46 @@ test("Halaman publik, FAQ, status sesi dan pintasan panen baru", async ({
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("Batas Pande melindungi ekstraksi dan analisis tanpa menghalangi akses panen", async ({
+  request,
+  baseURL,
+}) => {
+  test.skip(
+    process.env.PD_ACCOUNT_TEST !== "local" ||
+      !baseURL ||
+      !["127.0.0.1", "localhost"].includes(new URL(baseURL).hostname),
+    "Khusus server lokal terisolasi",
+  );
+  expect((await request.post(api, { data: { action: "demo" } })).ok()).toBe(
+    true,
+  );
+  try {
+    expect((await (await request.get(api)).json()).ai).toBe(false);
+    const detail = { revision: 0, batch: "cabai", offer: "hendra" };
+    const read = () =>
+      request.post(api, {
+        data: {
+          ...detail,
+          action: "extract",
+          text: "Pak Hendra menawarkan Rp28.000/kg",
+        },
+      });
+    for (let i = 0; i < 10; i++) expect((await read()).ok()).toBe(true);
+    for (const r of [
+      await read(),
+      await request.post(api, { data: { ...detail, action: "analyze" } }),
+    ]) {
+      expect(r.status()).toBe(429);
+      expect(r.headers()["retry-after"]).toBe("60");
+      expect((await r.json()).error).toContain("10 permintaan Pande");
+    }
+    expect((await (await request.get(api)).json()).data.revision).toBe(0);
+    expect((await request.get(api + "?view=price&batch=cabai")).ok()).toBe(
+      true,
+    );
+    expect((await request.get("/api/health")).ok()).toBe(true);
+  } finally {
+    await request.post(api, { data: { action: "logout" } });
+  }
+});

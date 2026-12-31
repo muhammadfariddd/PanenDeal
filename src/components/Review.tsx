@@ -264,7 +264,7 @@ export function TraceCard({ trace }: { trace: Trace }) {
         </summary>
         <small>
           {trace.mode} · {trace.ms} ms
-          {trace.modelCalls
+          {trace.modelCalls !== undefined
             ? " · " + trace.modelCalls + " panggilan model"
             : ""}{" "}
           {trace.at

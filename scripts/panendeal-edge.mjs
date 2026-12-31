@@ -33,7 +33,10 @@ function authorized(req) {
   return (
     /^[a-f0-9]{64}$/.test(key) &&
     /^[a-f0-9]{64}$/.test(verifier) &&
-    timingSafeEqual(createHash("sha256").update(key).digest("hex"), verifier)
+    timingSafeEqual(
+      new TextEncoder().encode(createHash("sha256").update(key).digest("hex")),
+      new TextEncoder().encode(verifier),
+    )
   );
 }
 async function privateBucket(create = false) {
@@ -106,6 +109,8 @@ Deno.serve(async (req) => {
       const [result] = await db`select
       (select count(*)::int from pg_class where relnamespace='public'::regnamespace and relname in ('pd_users','pd_deals','pd_sessions','pd_prices','pd_receipts') and relrowsecurity) as secured,
       (select count(*)::int from information_schema.table_privileges where table_schema='public' and table_name in ('pd_users','pd_deals','pd_sessions','pd_prices','pd_receipts') and grantee in ('PUBLIC','anon','authenticated','service_role')) as exposed,
+      exists(select 1 from pg_class where oid=to_regclass('pd_internal.pd_limits') and relrowsecurity)
+      and not exists(select 1 from information_schema.table_privileges where table_schema='pd_internal' and table_name='pd_limits' and grantee in ('PUBLIC','anon','authenticated','service_role')) as limited,
       exists(select 1 from pg_trigger where tgrelid='public.pd_users'::regclass and tgname='pd_project_deals' and tgenabled in ('A','O')) as locked`;
       return reply(result);
     }

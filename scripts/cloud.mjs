@@ -34,6 +34,13 @@ async function database() {
       await sql`select relname,relrowsecurity from pg_class where relnamespace='public'::regnamespace and relname in ('pd_prices','pd_users','pd_sessions','pd_receipts','pd_deals')`;
     const grants =
       await sql`select grantee from information_schema.table_privileges where table_schema='public' and table_name in ('pd_prices','pd_users','pd_sessions','pd_receipts','pd_deals') and grantee in ('PUBLIC','anon','authenticated','service_role')`;
+    const [limits] = await sql`select
+       exists(select 1 from pg_class where oid=to_regclass('pd_internal.pd_limits') and relrowsecurity)
+       and not exists(select 1 from information_schema.table_privileges where table_schema='pd_internal' and table_name='pd_limits' and grantee in ('PUBLIC','anon','authenticated','service_role')) as limited`;
+    report(
+      limits.limited === true,
+      "Penghitung privat untuk autentikasi dan Pande.",
+    );
     const trigger =
       await sql`select 1 from pg_trigger where tgrelid=to_regclass('public.pd_users') and tgname='pd_project_deals' and tgenabled in ('O','A')`;
     report(
@@ -147,8 +154,11 @@ if (process.env.PANENDEAL_EDGE_KEY) {
       const res = await edgeRequest("check");
       const status = await res.json();
       report(
-        status.secured === 5 && status.exposed === 0 && status.locked === true,
-        "PostgreSQL melalui Edge, lima tabel terlindungi dan pemicu aktif.",
+        status.secured === 5 &&
+          status.exposed === 0 &&
+          status.locked === true &&
+          status.limited === true,
+        "PostgreSQL melalui Edge, lima tabel aplikasi dan penghitung privat terlindungi, pemicu aktif.",
       );
       const settings = await fetch(new URL("/auth/v1/settings", origin), {
         headers: { apikey: publishable },
