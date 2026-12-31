@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import {
   messageBody,
+  maxCounterLength,
+  counterIntro,
   lossValue,
   offerState,
   calc,
@@ -217,7 +219,7 @@ export function Trading({ b, o }: { b: Batch; o: Offer }) {
               </span>
             </div>
             <PriceCard b={b} o={o} />
-            {o.trace && <TraceCard trace={o.trace} />}
+            {o.trace && <TraceCard trace={o.trace} batch={b} />}
             <button
               className="link"
               disabled={busy}
@@ -567,6 +569,8 @@ export function Negotiation({
   const proposed = { ...o, price: n, transport: draftWaive ? 0 : o.transport };
   const net = valid ? calc(b.weight, proposed).net : 0;
   const body = messageBody(text, b, proposed);
+  const messageValid =
+    counterIntro.safeParse(text).success && body.length <= maxCounterLength;
   const last = b.logs.find((l) => l.delivery && l.name === o.name);
   const guide = benchmarkGuide(
     p?.market ?? o.trace?.market,
@@ -641,7 +645,7 @@ export function Negotiation({
               window.scrollTo(0, 0);
             },
           );
-        else if (valid)
+        else if (valid && messageValid)
           run(
             "sandbox",
             {
@@ -738,11 +742,26 @@ export function Negotiation({
             <textarea
               required
               rows={2}
-              maxLength={600}
+              minLength={10}
+              maxLength={maxCounterLength}
+              aria-describedby="message-length"
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
           </label>
+          <small
+            id="message-length"
+            className={messageValid ? "sub" : "targetGap short"}
+            role="status"
+          >
+            {text.trim().length < 10
+              ? "Pesan pembuka minimal 10 karakter."
+              : body.length > maxCounterLength
+                ? "Persingkat pesan sebanyak " +
+                  (body.length - maxCounterLength) +
+                  " karakter."
+                : "Pesan lengkap " + body.length + " dari 1.500 karakter"}
+          </small>
           <div className="notice">
             <b>Pratinjau pesan</b>
             <br />
@@ -759,7 +778,7 @@ export function Negotiation({
             className="btn"
             disabled={
               !valid ||
-              !text.trim() ||
+              !messageValid ||
               net <= 0 ||
               (external && data.hook !== services.webhook?.key)
             }
@@ -793,7 +812,7 @@ export function Negotiation({
       <button
         type="button"
         className="link"
-        disabled={!lock && (!valid || !text.trim())}
+        disabled={!lock && (!valid || !messageValid)}
         onClick={() => {
           if (lock || !p || (p.price === n && p.intro === text.trim()))
             open(null);

@@ -78,7 +78,7 @@ const faq = [
   ],
   [
     "Apa yang terjadi jika AI tidak tersedia?",
-    "Ketika jatah AI habis, Pande tetap menghitung hasil bersih dan menyiapkan draf secara lokal. Buka Detail teknis agen untuk melihat alasan dan jumlah panggilan model. Setiap akun memiliki batas 10 permintaan Pande per menit.",
+    "Kamu bisa memilih mode lokal di Pengaturan. Pande juga beralih ke mode ini saat jatah AI habis. Ikuti langkah analisis di layar, lalu buka Detail teknis agen untuk melihat sumber harga, panggilan model, dan hasil pengiriman. Batasnya 10 permintaan Pande per akun per menit.",
   ],
   [
     "Komoditas apa saja yang bisa dicatat?",

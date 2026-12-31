@@ -79,6 +79,17 @@ Gunakan **Buka-Konfigurasi.cmd** di direktori proyek untuk membuka profil Window
 - Dua akun uji sementara dengan email terkonfirmasi telah menguji login, riwayat, penguncian dan penolakan akses silang. Akun dan dua PDF uji kemudian dibersihkan. Kedua URL produksi sudah diperiksa di dashboard. Penerimaan email dan perjalanan tautan dari kotak masuk nyata masih perlu diuji sebelum mengundang pengguna. Gunakan [pengaturan URL Auth](https://supabase.com/docs/guides/auth/redirect-urls).
 - Untuk menguji dua server yang sedang menyala, gunakan `$env:PD_DUAL_TEST='1'` lalu `npm.cmd run e2e -- tests/preview.spec.ts`. Kode `scripts/two-accounts.mjs` mengekspor `verifyAccounts` untuk sepasang akun uji terkonfirmasi. Uji ini menulis kesepakatan sungguhan dalam lingkungan uji. Gunakan hanya akun khusus QA.
 
+### Ikuti langkah Pande dan periksa keputusan
+
+1. Pilih **Coba Demo Gratis**. Jika ingin menguji alur tanpa menggunakan Gemini, buka **Pengaturan → Sesi dan layanan**, lalu centang **Gunakan mode lokal tanpa Gemini di tab ini**. Pilihan berlaku di tab tersebut sampai dimatikan atau sesi tab berakhir. Server tetap menyimpan perubahan dan dapat mengambil harga Bapanas.
+2. Di **Panen → Cabai Merah Keriting**, pilih **Pak Hendra** dan tekan **Siapkan tawar balik**. Panel menampilkan pekerjaan yang terkonfirmasi oleh server. Langkah yang sangat cepat dapat tampil bersama. Pada koneksi lambat, tunggu hasil tersimpan sebelum beralih halaman.
+3. Periksa harga dan pembuka pesan. Gunakan minimal 10 karakter untuk pembuka, maksimal 1.500 karakter untuk seluruh pesan termasuk rincian transaksi. Ubah harga lalu pilih **Tinjau nanti**. ID persetujuan berubah agar versi lama tidak bisa dikirim. ID analisis tetap sama.
+4. Buka kembali draf, kemudian tolak atau setujui pengiriman uji. Di bagian **Proses Pande → Setelah analisis**, periksa keputusan dan hasil terakhir pengiriman. Buka **Detail teknis agen** untuk memeriksa alat, jumlah panggilan model, status HTTP dan ID yang berkaitan. Hasil diterima sistem uji hanya membuktikan penerimaan di PanenDeal. Kesepakatan akhir tetap memerlukan konfirmasi terpisah.
+
+Klien aplikasi mengirim `Accept: application/x-ndjson` hanya untuk aksi `offer` dan `analyze`. Server memeriksa sesi, kepemilikan, revisi, masukan dan batas pemakaian sebelum memulai aliran. Setiap baris progres berisi mode, daftar nama alat yang direncanakan, berjalan, dan telah selesai, serta status penyimpanan. Hanya peristiwa `result` yang menyatakan bahwa perubahan sudah tersimpan. Jika koneksi terputus, muat ulang catatan terlebih dahulu. Klien tidak mengirim ulang aksi otomatis. Pemanggil JSON biasa tetap mendapat satu respons seperti sebelumnya.
+
+Uji `tests/agent.spec.ts` memakai sesi demo khusus. Mode lokal memakai `PD_ACCOUNT_TEST=local` dan server uji tanpa kredensial eksternal. Dalam mode ini tes menahan sebentar satu peristiwa asli di peramban untuk memeriksa ukuran tampilan. Mode `PD_AGENT_TEST=vercel` memakai situs publik, mengaktifkan kalkulator lokal, memeriksa revisi, menolak draf, dan keluar tanpa memanggil Gemini atau mengirim webhook.
+
 ### Pengaman kuota Pande
 
 | Lingkup | Batas internal PanenDeal | Ketika habis |

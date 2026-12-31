@@ -1,4 +1,6 @@
 import { limits, networkToken, fingerprint } from "@/lib/limits";
+import type { AgentTool } from "@/lib/progress";
+import { analysisResponse } from "@/lib/analysis-stream";
 import { history } from "@/lib/ledger";
 import { webhookConfig, dispatch, envelope, target } from "@/lib/delivery";
 import { receipt, hasStorage } from "@/lib/receipt";
@@ -8,6 +10,8 @@ import { auth, logout, getUser, save, Problem } from "@/lib/db";
 import { analyze, enabled, extract } from "@/lib/agent";
 import {
   messageBody,
+  counterIntro,
+  maxCounterLength,
   batchSchema,
   calc,
   profileSchema,
@@ -59,11 +63,12 @@ function services(data: Workspace) {
     market: priceProvider() !== "archive",
   };
 }
-function supersede(b: Batch) {
-  for (const o of b.offers) {
+function supersede(b: Batch, offers = b.offers) {
+  for (const o of offers) {
     if (!o.pending) continue;
     b.logs.unshift({
       id: crypto.randomUUID(),
+      analysisId: o.pending.analysisId,
       proposalId: o.pending.id,
       time: Date.now(),
       name: o.name,
@@ -285,7 +290,9 @@ export async function POST(req: Request) {
       if (action === "extract") {
         const text = message.parse(payload.text);
         await limits.require("pande", fingerprint("account", id));
-        return ok(await extract(text));
+        return ok(
+          await extract(text, undefined, undefined, payload.localOnly === true),
+        );
       }
       if (action === "offer" || action === "analyze") {
         if (payload.offer && !offer) throw new Problem("Tawaran tidak ada.");
@@ -318,63 +325,83 @@ export async function POST(req: Request) {
           .optional()
           .parse(payload.target);
         await limits.require("pande", fingerprint("account", id));
-        const trace = await analyze(
-          data,
-          batch,
-          t,
-          oid,
-          target,
-          payload.waive === true,
-        );
-        if (action === "offer") supersede(batch);
-        const updated: Offer = {
-          ...t,
-          id: oid,
-          first: offer?.first ?? calc(batch.weight, t).net,
-          trace,
-        };
-        if (offer?.pending) updated.pending = offer.pending;
-        if (payload.target !== undefined) {
-          if (!trace.draft)
-            throw new Problem(
-              "Target tidak dapat dipenuhi pada batas harga ini.",
+        return await analysisResponse(
+          req,
+          async (progress) => {
+            const trace = await analyze(
+              data,
+              batch,
+              t,
+              oid,
+              target,
+              payload.waive === true,
+              undefined,
+              undefined,
+              { progress, localOnly: payload.localOnly === true },
             );
-          updated.pending = {
-            ...trace.draft,
-            market: trace.market,
-            id: crypto.randomUUID(),
-            time: Date.now(),
-            kind: "counter",
-          };
-        }
-        batch.logs.unshift({
-          id: crypto.randomUUID(),
-          name: t.name,
-          time: Date.now(),
-          price: t.price,
-          action: trace.draft
-            ? "Usulan tawar balik disiapkan"
-            : "Analisis tawaran",
-          trace,
-          proposalId: updated.pending?.id,
-        });
-        if (offer) {
-          if (action === "offer")
+            if (action === "offer") supersede(batch);
+            else if (offer && target) supersede(batch, [offer]);
+            const updated: Offer = {
+              ...t,
+              id: oid,
+              first: offer?.first ?? calc(batch.weight, t).net,
+              trace,
+            };
+            if (offer?.pending) updated.pending = offer.pending;
+            if (payload.target !== undefined) {
+              if (!trace.draft)
+                throw new Problem(
+                  "Target tidak dapat dipenuhi pada batas harga ini.",
+                );
+              updated.pending = {
+                ...trace.draft,
+                analysisId: trace.id,
+                market: trace.market,
+                id: crypto.randomUUID(),
+                time: Date.now(),
+                kind: "counter",
+              };
+            }
             batch.logs.unshift({
-              id: crypto.randomUUID(),
+              id: trace.id,
               name: t.name,
-              price: t.price,
-              before: termsSchema.parse(offer),
-              action: "Tawaran diperbarui",
               time: Date.now(),
+              price: t.price,
+              action: trace.draft
+                ? "Usulan tawar balik disiapkan"
+                : "Analisis tawaran",
+              trace,
+              proposalId: trace.draft ? updated.pending?.id : undefined,
             });
-          else {
-            updated.sent = offer.sent;
-            updated.sentTransport = offer.sentTransport;
-          }
-          batch.offers[batch.offers.indexOf(offer)] = updated;
-        } else batch.offers.push(updated);
-        focus = oid;
+            if (offer) {
+              if (action === "offer")
+                batch.logs.unshift({
+                  id: crypto.randomUUID(),
+                  name: t.name,
+                  price: t.price,
+                  before: termsSchema.parse(offer),
+                  action: "Tawaran diperbarui",
+                  time: Date.now(),
+                });
+              else {
+                updated.sent = offer.sent;
+                updated.sentTransport = offer.sentTransport;
+              }
+              batch.offers[batch.offers.indexOf(offer)] = updated;
+            } else batch.offers.push(updated);
+            const completed = trace.steps.map((s) => s.tool as AgentTool);
+            progress?.({
+              mode: trace.mode === "Kalkulator lokal" ? "local" : "gemini",
+              plan: completed,
+              done: completed,
+              running: [],
+              saving: true,
+            });
+            await save(id, data, revision);
+            return { data, focus: oid };
+          },
+          failed,
+        );
       } else {
         if (!offer) throw new Problem("Tawaran tidak ditemukan.");
         const log: Log = {
@@ -388,6 +415,7 @@ export async function POST(req: Request) {
         if (action === "prepareLock") {
           if (calc(batch.weight, offer).net <= 0)
             throw new Problem("Periksa angka akhir.");
+          supersede(batch, [offer]);
           offer.pending = {
             id: crypto.randomUUID(),
             kind: "lock",
@@ -409,10 +437,19 @@ export async function POST(req: Request) {
         if (!pending || pending.id !== payload.proposalId)
           throw new Problem("Persetujuan telah berubah. Muat ulang.", 409);
         log.proposalId = pending.id;
+        log.analysisId = pending.analysisId;
         delete offer.pending;
         if (action === "saveDraft" && pending.kind === "counter") {
           const price = priceSchema.parse(payload.price);
-          const intro = message.min(1).max(600).parse(payload.intro);
+          const intro = counterIntro.parse(payload.intro);
+          if (
+            messageBody(intro, batch, {
+              ...offer,
+              price,
+              transport: pending.waive ? 0 : offer.transport,
+            }).length > maxCounterLength
+          )
+            throw new Problem("Pesan lengkap maksimal 1.500 karakter.");
           offer.pending = {
             ...pending,
             id: crypto.randomUUID(),
@@ -446,10 +483,12 @@ export async function POST(req: Request) {
           const transport = payload.waive === true ? 0 : offer.transport;
           const proposed = { ...offer, price, transport };
           const body = messageBody(
-            message.min(1).max(600).parse(payload.intro),
+            counterIntro.parse(payload.intro),
             batch,
             proposed,
           );
+          if (body.length > maxCounterLength)
+            throw new Problem("Pesan lengkap maksimal 1.500 karakter.");
           if (calc(batch.weight, proposed).net <= 0)
             throw new Problem("Periksa kembali penerimaan bersih.");
           Object.assign(log, {

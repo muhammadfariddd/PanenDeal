@@ -1,19 +1,30 @@
 "use client";
 import { useState, useEffect } from "react";
+import { readAnalysis, streamType, type OnProgress } from "@/lib/progress";
 import Image from "next/image";
 import { ArrowRight, LoaderCircle, Menu, X } from "lucide-react";
 
-export async function request(action?: string, body: object = {}, query = "") {
+export async function request(
+  action?: string,
+  body: object = {},
+  query = "",
+  progress?: OnProgress,
+) {
   const r = await fetch(
     "/api/panen" + query,
     action
       ? {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(progress ? { Accept: streamType } : {}),
+          },
           body: JSON.stringify({ ...body, action }),
         }
       : { cache: "no-store" },
   );
+  if (progress && r.ok && r.headers.get("content-type")?.startsWith(streamType))
+    return readAnalysis(r, progress);
   const response = await r.json();
   if (!r.ok) {
     if (r.status === 401) location.assign("/login");

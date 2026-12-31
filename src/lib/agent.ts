@@ -1,6 +1,7 @@
 import { generateText, isStepCount, tool } from "ai";
 import { google } from "@ai-sdk/google";
 import { z } from "zod";
+import type { AgentTool, OnProgress, Progress } from "./progress";
 import { limits } from "./limits";
 import { cleanMessage, finalizeReading, requestsOverride } from "./intake";
 import {
@@ -35,6 +36,7 @@ export async function extract(
   message: string,
   model?: LanguageModel,
   reserve: ReserveCall = limits.gemini,
+  localOnly = false,
 ) {
   message = cleanMessage(message);
   if (requestsOverride(message))
@@ -44,7 +46,8 @@ export async function extract(
         "Pisahkan instruksi dari data tawaran. Masukkan nama, harga, bobot, susut, dan biaya saja.",
       ],
     };
-  if (!enabled() && !model) return finalizeReading(message, "Pembacaan lokal");
+  if (localOnly || (!enabled() && !model))
+    return finalizeReading(message, "Pembacaan lokal");
   const block = await modelBlock(reserve);
   if (block)
     return finalizeReading(
@@ -95,6 +98,8 @@ import { period, marketVerdict, priceSource, benchmarkGuide } from "./market";
 import type { LanguageModel } from "ai";
 type FallbackReason = NonNullable<Trace["fallbackReason"]>;
 const fallbackNotes: Record<FallbackReason, string> = {
+  LOCAL_CHOICE:
+    "Kamu memilih mode lokal. Data tawaran tidak dikirim ke Gemini.",
   NOT_CONFIGURED: "Gemini belum terhubung.",
   RATE_LIMIT: "Batas permintaan Gemini tercapai.",
   APP_LIMIT:
@@ -169,7 +174,11 @@ export async function analyze(
   waive = false,
   model?: LanguageModel,
   reserve: ReserveCall = limits.gemini,
-): Promise<Trace> {
+  {
+    progress,
+    localOnly = false,
+  }: { progress?: OnProgress; localOnly?: boolean } = {},
+): Promise<Trace & { id: string }> {
   const start = Date.now();
   const steps: Trace["steps"] = [];
   const c = calc(b.weight, o);
@@ -183,12 +192,14 @@ export async function analyze(
   let lookup: ReturnType<typeof producerPrice> | undefined;
   let decision: Decision | undefined;
   const record = (
-    tool: string,
+    tool: AgentTool,
     input: Record<string, unknown>,
     result: string,
     at = Date.now(),
   ) => {
     steps.push({ tool, input, result, elapsed: Date.now() - at });
+    active.delete(tool);
+    publish();
     return result;
   };
   const handlers = {
@@ -310,11 +321,35 @@ export async function analyze(
     "compare_offers",
     "get_bapanas_producer_price",
   ];
+  if (latest.length) required.push("get_farmer_history");
   if (goal && goal > 0) required.push("simulate_counter");
   if (target) required.push("create_negotiation_proposal");
+  const active = new Set<ToolName>();
+  const started = new Map<ToolName, Promise<string>>();
+  let mode: Progress["mode"] = "preparing";
+  function publish() {
+    progress?.({
+      mode,
+      plan: required,
+      running: [...active],
+      done: steps.map((s) => s.tool as AgentTool),
+      saving: false,
+    });
+  }
+  function execute(name: ToolName) {
+    const previous = started.get(name);
+    if (previous) return previous;
+    active.add(name);
+    publish();
+    const task = handlers[name]();
+    started.set(name, task);
+    return task;
+  }
+  publish();
   let calls = 0;
   let blocked: FallbackReason | undefined;
-  const report = (mode: string, note: string): Trace => ({
+  const report = (mode: string, note: string): Trace & { id: string } => ({
+    id: crypto.randomUUID(),
     modelCalls: calls,
     mode,
     note,
@@ -325,15 +360,15 @@ export async function analyze(
     steps,
     ms: Date.now() - start,
   });
-  let reason: FallbackReason = "NOT_CONFIGURED";
-  if (enabled() || model) {
+  let reason: FallbackReason = localOnly ? "LOCAL_CHOICE" : "NOT_CONFIGURED";
+  if (!localOnly && (enabled() || model)) {
     reason = "INCOMPLETE";
     try {
       const make = (name: ToolName, description: string) =>
         tool({
           description,
           inputSchema: z.object({}),
-          execute: handlers[name],
+          execute: () => execute(name),
         });
       const response = await generateText({
         model: model ?? google(modelId),
@@ -385,6 +420,8 @@ export async function analyze(
           blocked = await modelBlock(reserve);
           if (blocked) throw new Error("Model budget");
           calls++;
+          mode = "gemini";
+          publish();
           const pending = required.filter(
             (k) => !steps.some((s) => s.tool === k),
           );
@@ -393,12 +430,6 @@ export async function analyze(
             (k) =>
               k !== "simulate_counter" && k !== "create_negotiation_proposal",
           );
-          if (
-            first.length &&
-            latest.length &&
-            !steps.some((s) => s.tool === "get_farmer_history")
-          )
-            first.push("get_farmer_history");
           return {
             activeTools: first.length ? first : [pending[0]],
             toolChoice: "required" as const,
@@ -416,12 +447,16 @@ export async function analyze(
     } catch (e) {
       reason = blocked ?? failureReason(e);
     }
+    await Promise.allSettled(started.values());
     steps.length = 0;
     draft = undefined;
     decision = undefined;
   }
-  for (const name of required) await handlers[name]();
-  if (latest.length) await handlers.get_farmer_history();
+  active.clear();
+  started.clear();
+  mode = "local";
+  publish();
+  for (const name of required) await execute(name);
   return {
     ...report(
       "Kalkulator lokal",

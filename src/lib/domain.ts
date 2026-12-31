@@ -123,6 +123,7 @@ export type Decision = {
   benchmark?: { floor: number; suggested: number };
 };
 export type Pending = {
+  analysisId?: string;
   market?: Market;
   id: string;
   kind: "counter" | "lock";
@@ -134,9 +135,11 @@ export type Pending = {
   intro: string;
 };
 export type Trace = {
+  id?: string;
   decision?: Decision;
   modelCalls?: number;
   fallbackReason?:
+    | "LOCAL_CHOICE"
     | "NOT_CONFIGURED"
     | "RATE_LIMIT"
     | "APP_LIMIT"
@@ -160,6 +163,7 @@ export type Trace = {
   note: string;
 };
 export type Log = {
+  analysisId?: string;
   id: string;
   time: number;
   action: string;
@@ -451,6 +455,9 @@ export function parseMessage(text: string) {
     weight: weight === undefined ? undefined : Math.round(weight * 100) / 100,
   };
 }
+
+export const maxCounterLength = 1500;
+export const counterIntro = z.string().trim().min(10).max(maxCounterLength);
 
 export function messageBody(intro: string, b: Batch, o: Terms) {
   return (

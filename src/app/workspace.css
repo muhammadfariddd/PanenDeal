@@ -1401,3 +1401,119 @@ dialog::backdrop {
     overflow-wrap: anywhere;
   }
 }
+.analysisProgress {
+  width: min(438px, 94%);
+  padding: clamp(16px, 4vw, 25px);
+  overflow-wrap: anywhere;
+}
+.analysisProgress .heading {
+  gap: 14px;
+  margin: 0 0 18px;
+}
+.analysisProgress .pande {
+  width: 74px;
+  flex: none;
+}
+.analysisProgress h2 {
+  font-size: clamp(19px, 4.5vw, 23px);
+  margin-top: 4px;
+  line-height: 1.25;
+}
+.analysisProgress .kicker {
+  font-size: 11px;
+}
+.activeTask,
+.analysisProgress li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.4;
+  font-size: 14px;
+  font-weight: 750;
+}
+.activeTask {
+  padding: 12px 14px;
+  background: #e7f2dd;
+  border-radius: 14px;
+  color: var(--deep);
+}
+.analysisProgress ol {
+  padding: 0;
+  list-style: none;
+  margin: 12px 0 4px;
+}
+.analysisProgress li {
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  color: #635f4e;
+  padding: 8px 0;
+}
+.analysisProgress li small {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 650;
+}
+.analysisProgress li.complete {
+  color: #22623d;
+}
+.analysisProgress li.working {
+  color: #84500d;
+}
+.analysisProgress li svg,
+.activeTask svg,
+.approvalNote svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.analysisProgress li.complete svg {
+  background: #d7ecc8;
+  border-radius: 50%;
+  padding: 2px;
+  stroke-width: 3;
+}
+.approvalNote {
+  gap: 10px;
+  margin-top: 16px;
+  color: #525643;
+  line-height: 1.45;
+}
+.approvalTrail {
+  padding: 14px;
+  background: #fcf6e7;
+  border-radius: 14px;
+  font-size: 14px;
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.approvalTrail h4 {
+  font-size: 15px;
+  margin: 0;
+}
+.approvalTrail > div {
+  border-left: 3px solid #82a95e;
+  padding-left: 10px;
+}
+.approvalTrail small {
+  display: block;
+  margin-top: 3px;
+}
+.approvalTrail .link {
+  justify-self: start;
+}
+@media (max-width: 400px) {
+  .analysisProgress .pande {
+    width: 57px;
+  }
+  .analysisProgress .heading {
+    gap: 10px;
+  }
+  .analysisProgress li {
+    font-size: 13px;
+    gap: 7px;
+  }
+  .analysisProgress li small {
+    font-size: 11px;
+  }
+}

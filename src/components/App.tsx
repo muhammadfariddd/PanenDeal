@@ -31,6 +31,8 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { AnalysisProgress } from "./AnalysisProgress";
+import type { Progress } from "@/lib/progress";
 import { Brand, Pande, request } from "./shared";
 import {
   type Workspace,
@@ -87,6 +89,8 @@ type Context = {
   services: Services;
   data: Workspace;
   ai: boolean;
+  localOnly: boolean;
+  chooseLocal: (value: boolean) => void;
   busy: boolean;
   open: (type: Modal | null) => void;
   notify: (text: string) => void;
@@ -117,6 +121,16 @@ export default function App({
   const [error, fail] = useState("");
   const [toast, notify] = useState("");
   const [busy, wait] = useState(false);
+  const [progress, setProgress] = useState<Progress>();
+  const [localOnly, setLocalOnly] = useState(false);
+  function chooseLocal(value: boolean) {
+    try {
+      sessionStorage.setItem("pd-local", value ? "1" : "0");
+      setLocalOnly(value);
+    } catch {
+      fail("Izinkan penyimpanan sesi untuk mengubah pilihan ini.");
+    }
+  }
   const [modal, setModal] = useState<Modal | null>(null);
   const open = (m: Modal | null) => {
     if (m !== "add") setFromMessage(false);
@@ -153,6 +167,11 @@ export default function App({
         }
         setData(r.data);
         setAi(r.ai);
+        try {
+          setLocalOnly(sessionStorage.getItem("pd-local") === "1");
+        } catch {
+          /* Storage may be disabled. */
+        }
         setServices({
           webhook: r.webhook,
           storage: r.storage,
@@ -176,11 +195,26 @@ export default function App({
     wait(true);
     fail("");
     try {
-      const r = await request(action, {
-        batch: batchId,
-        ...args,
-        revision: data?.revision,
-      });
+      const analysis = action === "offer" || action === "analyze";
+      if (analysis)
+        setProgress({
+          mode: "preparing",
+          plan: [],
+          running: [],
+          done: [],
+          saving: false,
+        });
+      const r = await request(
+        action,
+        {
+          batch: batchId,
+          ...args,
+          revision: data?.revision,
+          ...((analysis || action === "extract") && { localOnly }),
+        },
+        "",
+        analysis ? setProgress : undefined,
+      );
       if (r.data) setData(r.data);
       if (callback) callback(r);
       else open(null);
@@ -191,6 +225,7 @@ export default function App({
     } catch (e) {
       fail((e as Error).message || "Koneksi terputus. Coba lagi.");
     } finally {
+      setProgress(undefined);
       wait(false);
     }
   }
@@ -227,7 +262,9 @@ export default function App({
     <Farm.Provider
       value={{
         data,
-        ai,
+        ai: ai && !localOnly,
+        localOnly,
+        chooseLocal,
         services,
         busy,
         open,
@@ -337,6 +374,7 @@ export default function App({
             )}
           </Dialog>
         )}
+        {progress && <AnalysisProgress progress={progress} />}
         {toast && (
           <button role="status" className="toast" onClick={() => notify("")}>
             <Check />
@@ -712,7 +750,17 @@ function List() {
   );
 }
 function SettingsView() {
-  const { data, run, notify, open, ai, busy, services } = useFarm();
+  const {
+    data,
+    run,
+    notify,
+    open,
+    ai,
+    busy,
+    services,
+    localOnly,
+    chooseLocal,
+  } = useFarm();
   return (
     <>
       <h1>Pengaturan</h1>
@@ -786,7 +834,9 @@ function SettingsView() {
               ["Data", services.postgres ? "PostgreSQL" : "SQLite lokal"],
               [
                 "Harga Bapanas",
-                services.market ? "Harga harian dan arsip" : "Arsip provinsi dan nasional",
+                services.market
+                  ? "Harga harian dan arsip"
+                  : "Arsip provinsi dan nasional",
               ],
               [
                 "Nota PDF",
@@ -801,10 +851,20 @@ function SettingsView() {
               </div>
             ))}
           </div>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={localOnly}
+              onChange={(e) => chooseLocal(e.currentTarget.checked)}
+            />
+            Gunakan mode lokal tanpa Gemini di tab ini
+          </label>
           <p>
-            {ai
-              ? "Gemini dikonfigurasi. Lihat hasil tiap analisis di detail proses."
-              : "Kalkulator lokal aktif. Gemini belum diatur di server."}
+            {localOnly
+              ? "Pande membaca dan menghitung di server PanenDeal tanpa mengirim tawaran ke Gemini. Harga Bapanas tetap diperiksa."
+              : ai
+                ? "Gemini dikonfigurasi. Lihat hasil tiap analisis di detail proses."
+                : "Kalkulator lokal aktif. Gemini belum diatur di server."}
           </p>
           {data.demo && (
             <>
@@ -973,7 +1033,7 @@ function BatchView({ b, o }: { b: Batch; o?: Offer }) {
                   <summary>
                     Lihat proses Pande <ChevronRight />
                   </summary>
-                  <TraceCard trace={l.trace} />
+                  <TraceCard trace={l.trace} batch={b} />
                 </details>
               )}
               {l.proposalId && (

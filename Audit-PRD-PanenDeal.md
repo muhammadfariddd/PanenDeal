@@ -2,6 +2,33 @@
 
 **Keputusan** — Gunakan versi ini untuk latihan alur petani. Gunakan [bukti uji Gemini di Chrome](Bukti-Uji-Gemini.html) untuk mendemonstrasikan perbandingan dan penyusunan draf. Tampilkan asal harga, alat yang dipanggil, dan bukti keputusan petani.
 
+## Pemeriksaan 11 bagian MVP pada 31 Desember 2026
+
+Semua bagian §2.1 memiliki implementasi. **Tersedia** berarti alur utamanya dapat digunakan dan diuji. **Sebagian** berarti masih ada langkah utama yang dibatasi konfigurasi, cakupan sumber, atau implementasi. Kesiapan produksi dan kesesuaian teknis rinci dibahas terpisah.
+
+| §2.1 | Fitur | Status | Bukti dan sisa pekerjaan |
+|---|---|---|---|
+| 1 | Beranda publik | Tersedia | [Halaman utama](src/app/page.tsx) berisi urutan bagian, metadata dan JSON-LD. Belum ada hasil pengukuran perangkat lapangan. |
+| 2 | Akun dan demo | Sebagian | [Login dan daftar](src/components/Auth.tsx), sesi dan reset demo tersedia. Konfirmasi email produksi tetap aktif. Uji pengiriman ke pengguna umum belum selesai. |
+| 3 | Panen dan perbandingan | Sebagian | [Matriks](src/components/Comparison.tsx) mengurutkan berdasarkan bersih. Tawaran memakai seluruh stok. Penilaian kewajaran dibatasi oleh kesetaraan acuan. |
+| 4 | Input formulir dan pesan | Tersedia | [Pande](src/lib/agent.ts) memakai alat yang diizinkan dan menyediakan jalur lokal. Pembacaan pesan dengan Gemini sungguhan perlu verifikasi terpisah. |
+| 5 | Harga Bapanas | Sebagian | [Penyedia harga](src/lib/bapanas.ts) memakai cache, arsip dan penanda cakupan. Akses langsung dari Vercel tidak selalu berhasil setelah enam jam. Arsip bawaan berupa JSON dan rujukan publikasi. |
+| 6 | Kalkulator bersih | Tersedia | [Rumus](src/lib/domain.ts) dan [uji batas angka](tests/domain.test.ts) mencakup pembulatan, susut, lima komponen biaya, dan hasil negatif. |
+| 7 | Strategi dan draf | Sebagian | Simulasi menghasilkan batas harga untuk target, alternatif ongkir dan draf. Patokan pasar §7.2 aktif hanya jika acuan terbukti sebanding. |
+| 8 | Panel dua lapis | Tersedia | [Progres](src/components/AnalysisProgress.tsx) dan [audit](src/components/Review.tsx) menunjukkan langkah, mode, acuan, perubahan draf dan hasil HTTP yang terkait. Data lama tanpa ID analisis tetap bisa dibaca terpisah. |
+| 9 | Dua persetujuan | Tersedia | [Server](src/app/api/panen/route.ts) mengecek sesi, pemilik, revisi dan persetujuan sebelum mengirim atau mengunci. Uji klik ganda dan revisi ada di [alur transaksi](tests/flow.spec.ts). |
+| 10 | Pengiriman dan bukti | Tersedia | [HTTP internal](src/lib/delivery.ts), draf WhatsApp, [PDF](src/lib/receipt.ts), dan riwayat tersedia. Pengiriman ke nomor WhatsApp tetap dilakukan pengguna. Webhook eksternal memakai tujuan yang telah ditentukan pengelola. |
+| 11 | Pengamanan dan layanan gratis | Sebagian | [Pembatasan](src/lib/limits.ts), pemeriksaan kepemilikan, penolakan instruksi dalam pesan dan RLS aktif. Verifikasi DNS tujuan eksternal, CSP ketat dan pembatasan pertumbuhan jurnal masih perlu dikerjakan. |
+
+Delapan alamat tampilan pada §3.1 sudah dapat dirutekan. Arsitektur memakai rute aplikasi bersama untuk aksi panen dan sesi. Status dan sebagian besar dokumen masih disimpan per akun. Daftar pekerjaan ini tidak memasukkan fitur di luar lingkup §2.2 seperti pembayaran, dasbor pengepul serta OCR.
+
+### Prioritas sesudah panel Pande
+
+1. **Kesiapan demonstrasi.** Periksa sumber aktual dan tanggal harga setelah cache enam jam habis. Ukur durasi analisis dan persetujuan di jaringan seluler terhadap target §9.3. Hindari menyebut data historis sebagai harga hari ini.
+2. **Sebelum menerima pengguna umum.** Uji konfirmasi email pada kotak masuk yang diizinkan, batas percobaan akun, isolasi data dan pemulihan PDF. Tinjau pembatasan DNS dan CSP sebelum memperluas tujuan webhook.
+3. **Ketahanan riwayat.** Ukur ukuran JSON akun setelah banyak analisis, pisahkan rekaman audit dari pemuatan rutin dan bedakan kesalahan percobaan pengiriman satu per satu. Sekarang hanya jumlah percobaan dan hasil terakhir yang tersedia untuk satu pengiriman.
+4. **Uji petani.** Amati apakah pengguna membedakan per kg awal, per kg setelah susut, target dan harga acuan. Uji keyboard, pembaca layar dan gawai dengan lebar 360 px.
+
 ## Hasil pencocokan dengan PRD
 
 | Bagian PRD | Sudah tersedia dalam aplikasi | Yang masih perlu diselesaikan |
@@ -10,7 +37,7 @@
 | §4 dan §9.4 • Desain dan aksesibilitas | Navigasi desktop dan ponsel, tombol berlabel, dialog, contoh data, pose Pande dari aset pemilik dan tabel yang bisa digeser. | Belum ada aset khusus Pande membawa papan berhenti. Gerbang persetujuan memakai pose berpikir. Audit pembaca layar, kontras menyeluruh, Safari iOS dan Firefox belum selesai. |
 | §6.3.B • Akun | Login lokal, pendaftaran dengan provinsi dan nomor WhatsApp opsional, sesi demo terpisah, reset, pembatasan percobaan masuk. | Login Supabase lulus uji dua akun terkonfirmasi. Site URL dan URL login produksi sudah tersimpan di Supabase. Perjalanan tautan dari kotak masuk nyata perlu diuji. Sesi aplikasi memakai cookie HttpOnly sendiri. Penghitung terpusat membatasi percobaan login gagal per alamat jaringan. |
 | §6.2 dan §6.3.C • Panen dan tawaran | 7 komoditas, 1–10 tawaran per panen, hitung bersih, matriks biaya dan susut, penolakan serta pengaktifan kembali. Tawaran ditolak tetap tersimpan dalam batas sepuluh. | Sejumlah status diturunkan dari data tawaran, draf, dan keputusan. Skema enum lengkap pada PRD belum diterapkan. |
-| §6.3.D–E • Pande | Formulir atau pesan, konfirmasi isian yang belum jelas, analisis melalui AI SDK, enam alat, riwayat, simulasi, draf dan jejak proses. Pengiriman serta penguncian hanya dapat dijalankan petani. | Kedua skenario analisis telah lulus dengan Gemini 3.5 Flash-Lite. Uji ekstraksi pesan melalui Gemini secara terpisah. Pembacaan lokal mengenali pola terbatas, jadi angka tetap perlu diperiksa. Langkah agen belum ditampilkan secara langsung ketika sedang berjalan. |
+| §6.3.D–E • Pande | Formulir atau pesan, konfirmasi isian yang belum jelas, analisis melalui AI SDK, enam alat, riwayat, simulasi, draf dan jejak proses. Pengiriman serta penguncian hanya dapat dijalankan petani. | Kedua skenario analisis telah lulus dengan Gemini 3.5 Flash-Lite. Uji ekstraksi pesan melalui Gemini secara terpisah. Pembacaan lokal mengenali pola terbatas, jadi angka tetap perlu diperiksa. Progres dikirim server saat pekerjaan berlangsung. Pada koneksi yang menampung respons, beberapa langkah bisa tiba bersamaan. |
 | §6.3.F–G • Persetujuan | Draf tersimpan, persetujuan pengiriman, POST ke penerima uji, draf WhatsApp, dua jenis PDF, penguncian permanen dan pencegahan transaksi ganda. | Webhook eksternal dibatasi ke tujuan HTTPS yang diatur pengelola. Tujuan bebas per akun, validasi DNS terhadap alamat privat dan event opsional `deal.confirmed` belum ada. Bucket privat Supabase berhasil menyimpan kedua PDF dan aplikasi menolak akses silang. |
 | §6.3.H • Riwayat | Sepuluh transaksi per halaman dengan filter komoditas dan hasil negosiasi. Tersedia tautan nota, riwayat aktivitas, dan inspektor pengiriman. | Ringkasan audit dibuka melalui halaman panen. Batas 50 berlaku untuk tanda terima sandbox dan tampilan inspektor. Jurnal panen disimpan terpisah dalam dokumen akun. |
 | §7 • Harga dan validasi | Bobot dua desimal, rupiah bulat, biaya penjualan, target penyama, ambang pasar bersyarat dan pembulatan usulan. | Panel Harga Bapanas memakai cache per provinsi. Selisih terhadap harga awal tampil jika tersedia. Mutu dan biaya per petani tidak tercantum di Panel sehingga data ini tidak menentukan kewajaran harga bersih. |
@@ -44,7 +71,7 @@ Sebelumnya setiap proses server memiliki penghitung sendiri. Satu permintaan Pan
 - Dua koneksi PostgreSQL lokal menjalankan 24 permintaan pada satu penghitung. Sepuluh diterima dan 14 ditolak. Penghitung login dan pergantian hari diuji dengan waktu terkendali di SQLite.
 - Uji model tiruan menghentikan akses setelah dua panggilan. Pande tetap menghasilkan draf Rp29.000/kg dan hasil bersih Rp32.610.000. Uji juga mencakup kegagalan pemeriksaan jatah sebelum panggilan pertama.
 - Pengujian ini tidak memakai kuota model nyata. Jatah internal tidak melacak pemakaian di luar aplikasi, batas token atau perubahan paket di Google. Waktu tunggu satu menit sengaja konservatif.
-- Prioritas berikutnya untuk demonstrasi adalah memperjelas kemajuan proses Pande saat permintaan berlangsung. Tampilkan hanya langkah yang benar-benar tercatat, lalu hubungkan analisis, keputusan pengguna dan hasil pengiriman dalam satu tampilan. Untuk harga, pertahankan sinkronisasi manual sampai jalur akses dan jadwal pembaruan disepakati.
+- Progres dan jejak persetujuan kini menggunakan identitas analisis yang sama. Untuk harga, sinkronisasi manual tetap tersedia. Perlu pembuktian bahwa pembaruan otomatis dari layanan hosting dapat diandalkan setelah cache habis.
 
 ## Hal yang paling penting sebelum lomba
 

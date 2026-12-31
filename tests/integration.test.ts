@@ -5,6 +5,8 @@ import { fingerprint, limiter } from "../src/lib/limits";
 import { limitColumns } from "../src/lib/statements.mjs";
 import { MockLanguageModelV4 } from "ai/test";
 import { analyze, extract, counterDecision } from "../src/lib/agent";
+import { analysisResponse } from "../src/lib/analysis-stream";
+import { readAnalysis, streamType, type Progress } from "../src/lib/progress";
 import { seed, dateInput } from "../src/lib/domain";
 import { producerPrice } from "../src/lib/bapanas";
 import {
@@ -162,6 +164,7 @@ test("Orkestrasi AI SDK dengan model uji memanggil alat dan berhenti pada propos
 
   i = 0;
   let permits = 0;
+  const events: Progress[] = [];
   const fallback = await analyze(
     user,
     { ...b, province: "" },
@@ -171,6 +174,14 @@ test("Orkestrasi AI SDK dengan model uji memanggil alat dan berhenti pada propos
     false,
     model,
     async () => ++permits <= 2,
+    { progress: (p) => events.push(p) },
+  );
+  assert.equal(events.find((p) => p.mode === "local")?.done.length, 0);
+  assert.ok(events.some((p) => p.mode === "gemini" && p.done.length === 2));
+  assert.deepEqual(events.at(-1)?.done, keys);
+  assert.doesNotMatch(
+    JSON.stringify(events),
+    /Pak Hendra|32400000|Rp28|phone|input|result/,
   );
   assert.equal(fallback.mode, "Kalkulator lokal");
   assert.equal(fallback.fallbackReason, "APP_LIMIT");
@@ -496,4 +507,118 @@ test("Batas 10 panggilan model per menit dan 100 per hari memakai tengah malam P
   } finally {
     db.close();
   }
+});
+test("Mode lokal pilihan petani tidak memesan jatah model dan mendahulukan riwayat sebelum usulan", async () => {
+  const model = new MockLanguageModelV4({
+    doGenerate: async () => {
+      throw Error("model disabled");
+    },
+  });
+  let calls = 0;
+  const reserve = async () => {
+    calls++;
+    return true;
+  };
+  const doc = seed("Uji", "Blitar", true);
+  doc.batches[1].crop = b.crop;
+  const trace = await analyze(
+    doc,
+    { ...b, province: "" },
+    o,
+    o.id,
+    32400000,
+    false,
+    model,
+    reserve,
+    { localOnly: true },
+  );
+  await extract("Pak Hendra Rp28.000/kg", model, reserve, true);
+  assert.equal(calls, 0);
+  assert.equal(trace.fallbackReason, "LOCAL_CHOICE");
+  assert.equal(trace.modelCalls, 0);
+  assert.equal(model.doGenerateCalls.length, 0);
+  assert.ok(trace.steps.some((s) => s.tool === "get_farmer_history"));
+  assert.equal(trace.steps.at(-1)?.tool, "create_negotiation_proposal");
+});
+
+test("Progres sudah terbaca sebelum simpan, konflik akhir tidak ditampilkan sebagai analisis berhasil", async () => {
+  const req = new Request("https://local.invalid", {
+    headers: { Accept: streamType },
+  });
+  let finish!: () => void;
+  const barrier = new Promise<void>((r) => {
+    finish = r;
+  });
+  const response = await analysisResponse(
+    req,
+    async (publish) => {
+      publish?.({
+        mode: "local",
+        plan: ["compare_offers"],
+        running: ["compare_offers"],
+        done: [],
+        saving: false,
+      });
+      await barrier;
+      throw new Error("private information");
+    },
+    () =>
+      Response.json({ error: "Data berubah. Muat ulang." }, { status: 409 }),
+  );
+  assert.match(response.headers.get("cache-control")!, /no-store/);
+  const seen: Progress[] = [];
+  const consumer = readAnalysis(response, (event) => {
+    seen.push(event);
+    finish();
+  });
+  await assert.rejects(consumer, /Data berubah. Muat ulang/);
+  assert.deepEqual(seen[0].running, ["compare_offers"]);
+});
+test("Klien merakit potongan UTF-8 lintas baris dan menolak respons terputus", async () => {
+  const enc = new TextEncoder();
+  const packet =
+    JSON.stringify({ type: "result", result: { data: "Harga · Panen" } }) +
+    "\n";
+  const chunked = new Response(
+    new ReadableStream({
+      start(c) {
+        for (const n of enc.encode(packet)) c.enqueue(Uint8Array.of(n));
+        c.close();
+      },
+    }),
+  );
+  assert.deepEqual(await readAnalysis(chunked, () => {}), {
+    data: "Harga · Panen",
+  });
+  await assert.rejects(
+    readAnalysis(new Response(packet.slice(0, 12)), () => {}),
+    /Muat ulang/,
+  );
+});
+test("Pembatalan stream tidak mengulang perubahan atau membocorkan hasil ke pembaca", async () => {
+  let finish!: () => void;
+  const wait = new Promise<void>((r) => {
+    finish = r;
+  });
+  let runs = 0;
+  const r = await analysisResponse(
+    new Request("https://local.invalid", { headers: { accept: streamType } }),
+    async (notify) => {
+      runs++;
+      await wait;
+      notify?.({
+        mode: "local",
+        plan: [],
+        running: [],
+        done: [],
+        saving: true,
+      });
+      return { saved: true };
+    },
+    () => Response.json({ error: "Gagal" }),
+  );
+  await r.body!.cancel();
+  finish();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(runs, 1);
 });

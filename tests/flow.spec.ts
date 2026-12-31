@@ -53,7 +53,9 @@ for (const width of [1366, 390]) {
     await waive.uncheck();
     await expect(page.getByText(/Minimal Rp28.816/)).toBeVisible();
     await btn(page, "Siapkan tawar balik").click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Tinjau tawar balik" }),
+    ).toBeVisible();
     await capture("draft");
     const gap = page.getByRole("dialog").locator(".targetGap");
     await expect(gap).toContainText("Lebih Rp210.000 dari target");
@@ -268,6 +270,12 @@ test("Persetujuan menjadi usang saat biaya berubah dan pengiriman ganda ditolak"
     approved: true,
     proposalId: first.pending.id,
   };
+  expect(
+    (await run("saveDraft", 1, { ...msg, intro: "Terlalu" })).status(),
+  ).toBe(400);
+  expect(
+    (await run("sandbox", 1, { ...msg, intro: "A".repeat(1500) })).status(),
+  ).toBe(400);
   expect((await run("offer", 1, { terms })).ok()).toBe(true);
   expect((await run("sandbox", 2, msg)).status()).toBe(409);
   const next = await (await run("analyze", 2, { target: 32400000 })).json();

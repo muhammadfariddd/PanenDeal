@@ -31,6 +31,7 @@ import {
 import { useFarm } from "./App";
 import { request } from "./shared";
 import { Coverage } from "./Coverage";
+import { toolLabels } from "@/lib/progress";
 
 export function Province({ value }: { value?: string }) {
   return (
@@ -191,16 +192,30 @@ export function PriceCard({ b, o }: { b: Batch; o: Offer }) {
     </div>
   );
 }
-const names: Record<string, string> = {
-  calculate_net_income: "Hitung hasil bersih",
-  get_bapanas_producer_price: "Periksa acuan Bapanas",
-  compare_offers: "Bandingkan tawaran",
-  simulate_counter: "Uji harga dan biaya",
-  create_negotiation_proposal: "Siapkan usulan",
-  get_farmer_history: "Lihat transaksi sebelumnya",
-};
-export function TraceCard({ trace }: { trace: Trace }) {
+const names: Record<string, string> = toolLabels;
+export function TraceCard({ trace, batch }: { trace: Trace; batch: Batch }) {
   const d = trace.decision;
+  const pending =
+    trace.id && batch.offers.some((o) => o.pending?.analysisId === trace.id);
+  const trail = trace.id
+    ? batch.logs.filter((l) => l.analysisId === trace.id).reverse()
+    : [];
+  const records = trail.map((l) => ({
+    id: l.id,
+    persetujuan: l.proposalId,
+    waktu: l.time,
+    harga: l.price,
+    tindakan: l.action,
+    pengiriman: l.delivery
+      ? {
+          tujuan: l.delivery.destination,
+          status: l.delivery.state,
+          percobaan: l.delivery.attempts,
+          percobaan_terakhir: l.delivery.started,
+          http: l.status ?? null,
+        }
+      : undefined,
+  }));
   return (
     <div className="audit">
       {d && (
@@ -258,6 +273,40 @@ export function TraceCard({ trace }: { trace: Trace }) {
       <p className={trace.mode === "Kalkulator lokal" ? "notice" : "sub"}>
         {trace.note}
       </p>
+      {(pending || trail.length > 0) && (
+        <section
+          className="approvalTrail"
+          aria-label="Keputusan petani dan pengiriman"
+        >
+          <h4>Setelah analisis</h4>
+          {trail.map((log) => (
+            <div key={log.id}>
+              <b>{log.delivery ? "Pengiriman disetujui" : log.action}</b>
+              <small>
+                {day(log.time)} · {time(log.time)} WIB · {rp(log.price)}/kg
+              </small>
+              {log.delivery && (
+                <p>
+                  {log.delivery.destination} ·{" "}
+                  {log.delivery.state === "done"
+                    ? "Diterima"
+                    : log.delivery.state === "failed"
+                      ? "Belum terkonfirmasi"
+                      : "Sedang dikirim"}
+                  {log.status ? " · HTTP " + log.status : ""} ·{" "}
+                  {log.delivery.attempts} percobaan
+                </p>
+              )}
+            </div>
+          ))}
+          {pending && <p>Menunggu keputusanmu. Draf belum dikirim.</p>}
+          {trail.some((l) => l.delivery) && (
+            <a className="link" href="/pengaturan#inspektor">
+              Periksa pengiriman <ArrowUpRight />
+            </a>
+          )}
+        </section>
+      )}
       <details>
         <summary>
           Detail teknis agen <ChevronDown />
@@ -282,6 +331,8 @@ export function TraceCard({ trace }: { trace: Trace }) {
               panggilan_model: trace.modelCalls,
               alasan_lokal: trace.fallbackReason,
               durasi_ms: trace.ms,
+              id_analisis: trace.id,
+              keputusan_petani: records,
               dasar_usulan: trace.decision,
               alat: trace.steps,
               acuan: trace.market,
