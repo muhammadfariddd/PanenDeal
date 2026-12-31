@@ -22,6 +22,10 @@ Semua bagian §2.1 memiliki implementasi. **Tersedia** berarti alur utamanya dap
 
 Delapan alamat tampilan pada §3.1 sudah dapat dirutekan. Arsitektur memakai rute aplikasi bersama untuk aksi panen dan sesi. Status dan sebagian besar dokumen masih disimpan per akun. Daftar pekerjaan ini tidak memasukkan fitur di luar lingkup §2.2 seperti pembayaran, dasbor pengepul serta OCR.
 
+### Fitur suara tambahan
+
+PRD §2.2 menempatkan dikte di luar kebutuhan MVP. Atas permintaan pemilik, [kontrol suara Pande](src/components/Voice.tsx) kini menyediakan dikte bahasa Indonesia ke pesan yang bisa diedit dan pembacaan hasil kalkulasi untuk tawaran terpilih. Keduanya opsional. Semua pemeriksaan dan persetujuan masih melalui antarmuka biasa. [Pengujian otomatis](tests/voice.spec.ts) menggunakan simulasi API suara. Akurasi transkripsi dan pelafalan pada perangkat petani masih memerlukan uji lapangan.
+
 ### Prioritas sesudah panel Pande
 
 1. **Kesiapan demonstrasi.** Periksa sumber aktual dan tanggal harga setelah cache enam jam habis. Ukur durasi analisis dan persetujuan di jaringan seluler terhadap target §9.3. Hindari menyebut data historis sebagai harga hari ini.

@@ -35,12 +35,23 @@ export function requestsOverride(s: string) {
   );
 }
 
-export function inspectMessage(text: string) {
+export function inspectMessage(message: string) {
+  // Normalize common spoken units for validation, preserving the editable transcript.
+  const text = message
+    .replace(/\bpersen\b/gi, "%")
+    .replace(/\b(?:rupiah\s+)?per\s+(?:kilogram|kilo|kg)\b/gi, "per kg");
   const reading = parseMessage(text);
   const flags: string[] = [];
   const ambiguous = new Set<keyof Terms>();
+  // A named delivery or packaging rate is a cost, not a second offer.
+  const withoutRates = text.replace(
+    /\b(?:ongkir|angkut|transportasi|karung|kemasan|komisi|buruh|bongkar|lainnya)\s*(?:rp\.?\s*)?\d+(?:[.,]\d+)*\s*(?:ribu|rb|k)?\s*(?:\/|per)\s*kg\b/gi,
+    " ",
+  );
   const numbers = [
-    ...text.matchAll(/\d+(?:[.,]\d+)*\s*(?:ribu|rb|k)?\s*(?:\/|per)\s*kg\b/gi),
+    ...withoutRates.matchAll(
+      /\d+(?:[.,]\d+)*\s*(?:ribu|rb|k)?\s*(?:\/|per)\s*kg\b/gi,
+    ),
   ];
   if (
     numbers.length > 1 ||

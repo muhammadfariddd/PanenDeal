@@ -139,6 +139,16 @@ Lihat [audit PRD dan prioritas lomba](Audit-PRD-PanenDeal.md). Untuk memeriksa f
 5. Pilih **Konfirmasi kesepakatan** untuk pengepul terpilih. Sesudah persetujuan akhir, panen terkunci. Di **Riwayat**, pilih hasil negosiasi **Bersih naik** dan komoditas **Cabai Merah Keriting**. Selisih dari harga awal Pak Hendra adalah Rp1.140.000. Unduh nota PDF dari rincian atau riwayat. Nota adalah catatan pengguna dan tidak memverifikasi pembayaran.
 6. Coba juga **Catat Panen → Tambah Tawaran → Dari pesan**. Teks seperti “Pak Dedi nawar Rp28.000/kg, susut 5%, ongkir Rp350.000, karung Rp100.000” akan mengisi sebagian formulir. Isilah komponen yang belum diketahui. Gunakan nol hanya jika tidak ada biaya. Periksa hasil pembacaan sebelum menyimpan.
 
+### Dikte dan pembacaan suara Pande
+
+1. Buka sebuah panen, lalu pilih **Tambah Tawaran → Dari pesan → Dikte tawaran**. Beri izin mikrofon jika diminta. Ucapkan satu kalimat pendek, misalnya “Pak Dedi nawar 29 ribu rupiah per kilogram, susut 4 persen”. Berhenti bicara atau tekan **Selesai**. Pilih **Batal dikte** untuk membuang masukan suara yang sedang berlangsung.
+2. Hasil dikte ditambahkan ke teks yang sudah ada. Periksa angka, satuan, dan nama sebelum memilih **Baca tawaran**. Jika angka tertulis dengan huruf, ubah ke digit agar mudah dibaca kalkulator lokal. Isi komponen biaya yang masih kosong dan periksa kembali sebelum menyimpan. Dikte tidak menyimpan tawaran, mengirim pesan, atau menyetujui kesepakatan.
+3. Pilih pengepul dan cari **Dengarkan ringkasan** di bagian **Rincian**. Pande menyebutkan komoditas, harga, bobot dibayar, biaya, hasil bersih, dan perbandingan dengan tawaran aktif lain yang tertinggi. Pilih **Hentikan suara** untuk berhenti. Ringkasan tidak menyertakan nama, nomor telepon, atau teks bebas dari pesan.
+
+PanenDeal tidak menyimpan audio atau mengirim rekaman ke server aplikasi. [Dikte peramban](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) bisa memerlukan koneksi dan mengirim suara ke penyedia peramban. [Pembacaan](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis) mengutamakan suara Indonesia di perangkat. Suara daring dapat mengirim teks ringkasan ke penyedia suara. Mode lokal PanenDeal menonaktifkan Gemini di tab itu dan tidak mengatur layanan suara perangkat. Saat Gemini aktif, teks baru dikirim untuk ekstraksi ketika pengguna menekan **Baca tawaran**. Hindari data pribadi.
+
+Pada peramban tanpa dukungan, gunakan papan ketik dan rincian tertulis. Jika suara bahasa Indonesia tidak tersedia, periksa pengaturan bahasa dan suara perangkat. [Uji peramban](tests/voice.spec.ts) menyimulasikan kedua antarmuka suara tanpa izin mikrofon atau pemutaran audio. Untuk uji manual, periksa kembali transkripsi harga dan persentase, pengucapan rupiah, pembatalan, serta penolakan izin di perangkat target.
+
 ## Cara kerja
 
 - Aplikasi memakai Next.js App Router, React, TypeScript, CSS responsif, Lucide serta font lokal Nunito dan Plus Jakarta Sans. Logo dan pose Pande untuk aplikasi berada di `public/mascot`.

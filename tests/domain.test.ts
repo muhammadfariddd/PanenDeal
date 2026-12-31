@@ -116,3 +116,19 @@ test("Nilai biaya tanpa satuan tidak dilengkapi dari dugaan model", () => {
   assert.equal(reading.partial.commission, undefined);
   assert.match(reading.flags.join(" "), /350/);
 });
+test("Satuan lisan tetap melewati pemeriksaan harga, susut, dan biaya ambigu", () => {
+  const reading = finalizeReading(
+    "Pak Dedi nawar 29 ribu rupiah per kilogram, susut 4 persen, komisi 2 persen, ongkir 1000 per kilo",
+    "Pembacaan lokal",
+  );
+  assert.equal(reading.partial.price, 29000);
+  assert.equal(reading.partial.shrink, 4);
+  assert.equal(reading.partial.commission, undefined);
+  assert.equal(reading.partial.transport, undefined);
+  assert.equal(reading.flags.length, 2);
+  assert.equal(
+    finalizeReading("harga 26 ribu per kilo atau 27 ribu per kilo", "Lokal")
+      .partial.price,
+    undefined,
+  );
+});

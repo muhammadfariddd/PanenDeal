@@ -40,6 +40,7 @@ import { benchmarkGuide } from "@/lib/market";
 import { PriceCard, TraceCard, Quote } from "./Review";
 import { useFarm } from "./App";
 import { Pande } from "./shared";
+import { MessageInput, SpeakSummary } from "./Voice";
 
 export function Details({ b, o }: { b: Batch; o: Terms }) {
   const c = calc(b.weight, o);
@@ -177,6 +178,7 @@ export function Trading({ b, o }: { b: Batch; o: Offer }) {
                 <Pencil /> Ubah
               </button>
             </div>
+            <SpeakSummary batch={b} offer={o} />
             <Details b={b} o={o} />
             {o.sent && (
               <p>
@@ -326,7 +328,7 @@ export function OfferForm({
   quick?: boolean;
   fromDashboard?: boolean;
 }) {
-  const { select, run, notify, open, ai } = useFarm();
+  const { select, run, notify, open, ai, busy } = useFarm();
   const [chat, setChat] = useState(quick);
   const [flags, setFlags] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
@@ -378,59 +380,32 @@ export function OfferForm({
         </div>
       )}
       {chat ? (
-        <>
-          <label>
-            Ceritakan tawaran pengepul
-            <textarea
-              rows={4}
-              maxLength={1000}
-              value={msg}
-              onChange={(e) => setMsg(e.target.value)}
-              placeholder="Pak Dedi nawar Rp28.000/kg, susut 5%, ongkir Rp350.000, karung Rp100.000."
-            />
-          </label>
-          <button
-            className="link"
-            onClick={() =>
-              setMsg(
-                "Pak Dedi nawar Rp28.000/kg, susut 5%, ongkir Rp350.000, karung Rp100.000.",
-              )
-            }
-          >
-            Isi dengan contoh
-          </button>
-          <p className="sub">
-            {ai
-              ? "Teks dikirim ke Gemini untuk dibaca. Hindari data pribadi."
-              : "Pembacaan lokal mengenali pola sederhana. Periksa semua kolom setelahnya."}
-          </p>
-          <button
-            className="btn"
-            disabled={msg.trim().length < 3}
-            onClick={() =>
-              run("extract", { text: msg, batch: b.id }, (r) => {
-                setFlags(r.flags || []);
-                setV(r.partial);
-                setChat(false);
-                setMismatch(r.weight != null && r.weight !== b.weight);
-                setHint(
-                  r.mode +
-                    " · " +
-                    (r.weight != null && r.weight !== b.weight
-                      ? "Bobot pesan " +
-                        idNumber(r.weight) +
-                        " kg berbeda dari stok " +
-                        idNumber(b.weight) +
-                        " kg. Periksa kembali. "
-                      : "") +
-                    "Periksa angka yang terbaca. Isi 0 hanya jika tidak ada biaya.",
-                );
-              })
-            }
-          >
-            <Sparkles /> Baca tawaran
-          </button>
-        </>
+        <MessageInput
+          value={msg}
+          change={setMsg}
+          ai={ai}
+          busy={busy}
+          read={() =>
+            run("extract", { text: msg, batch: b.id }, (r) => {
+              setFlags(r.flags || []);
+              setV(r.partial);
+              setChat(false);
+              setMismatch(r.weight != null && r.weight !== b.weight);
+              setHint(
+                r.mode +
+                  " · " +
+                  (r.weight != null && r.weight !== b.weight
+                    ? "Bobot pesan " +
+                      idNumber(r.weight) +
+                      " kg berbeda dari stok " +
+                      idNumber(b.weight) +
+                      " kg. Periksa kembali. "
+                    : "") +
+                  "Periksa angka yang terbaca. Isi 0 hanya jika tidak ada biaya.",
+              );
+            })
+          }
+        />
       ) : (
         <form
           className="form"

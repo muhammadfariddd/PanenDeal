@@ -1517,3 +1517,62 @@ dialog::backdrop {
     font-size: 11px;
   }
 }
+.voiceControl {
+  display: grid;
+  gap: 7px;
+  padding: 12px 14px;
+  background: #f1f6ea;
+  border-radius: 16px;
+  min-width: 0;
+}
+.voiceControl .bar {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.voiceControl .link {
+  min-height: 44px;
+  font-size: 13px;
+}
+.voiceControl small {
+  line-height: 1.5;
+  color: #45604a;
+}
+.voiceButton {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 15px;
+  background: #fffefa;
+  border: 1px solid #b4cfad;
+  color: #225735;
+  border-radius: 24px;
+  font-size: 14px;
+}
+.voiceButton:hover {
+  background: #e5f0df;
+}
+.voiceButton[aria-pressed="true"] {
+  color: white;
+  background: #235532;
+  border-color: #235532;
+}
+.voiceButton[aria-pressed="true"] svg {
+  fill: currentColor;
+  width: 14px;
+}
+.voiceButton svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+@media (max-width: 400px) {
+  .voiceControl .bar {
+    justify-content: center;
+  }
+  .voiceButton {
+    width: 100%;
+  }
+}
