@@ -12,7 +12,7 @@ import snapshot from "./panel-snapshot.json";
 // Internal Panel Harga identifiers differ from BPS province codes.
 export type Province = Exclude<Batch["province"], undefined | "">;
 export type PanelRegion = Province | "Nasional";
-export const priceTTL = 6 * 60 * 60 * 1000;
+export { priceTTL } from "./market";
 export function panelKey(region: PanelRegion) {
   if (region === "Nasional") return "panel:v1:national";
   const id = producerRegions[region];

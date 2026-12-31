@@ -69,20 +69,22 @@ PRD §2.2 menempatkan dikte di luar kebutuhan MVP. Atas permintaan pemilik, [kon
 
 ## Cakupan Bapanas dan tindak lanjut
 
-Pada 31 Desember 2026 pukul 05.10 WIB, [direktori Panel Harga](https://api-panelhargav2.badanpangan.go.id/api/provinces?search=) memuat 38 provinsi. Sebanyak 25 ditandai sebagai wilayah produsen. Riau dan Sulawesi Barat termasuk di dalamnya, tetapi tidak memiliki observasi valid untuk tujuh komoditas aplikasi pada pengambilan ini. Di 13 provinsi lainnya, aplikasi langsung mencari [harga nasional](https://api-panelhargav2.badanpangan.go.id/api/front/harga-pangan-informasi?level_harga_id=1).
+Pada 31 Desember 2026 pukul 18.54 WIB, sinkronisasi satu kali memeriksa harga nasional dan 25 wilayah produsen dari 38 provinsi di [direktori Panel Harga](https://api-panelhargav2.badanpangan.go.id/api/provinces?search=). Dua puluh empat provinsi memiliki sedikitnya satu harga untuk komoditas aplikasi. Riau kini memiliki harga cabai merah keriting. Sulawesi Barat belum memiliki observasi valid. Tiga belas provinsi di luar pantauan produsen menggunakan [acuan nasional](https://api-panelhargav2.badanpangan.go.id/api/front/harga-pangan-informasi?level_harga_id=1) jika tersedia.
 
 | Komoditas | Provinsi dengan harga lokal | Provinsi yang memakai referensi nasional dalam arsip |
 |---|---:|---:|
-| Cabai merah keriting | 15 | 23 |
+| Cabai merah keriting | 16 | 22 |
 | Cabai rawit merah | 15 | 23 |
 | Gabah kering panen | 18 | 20 |
 | Gabah kering giling di penggilingan | 18 | 20 |
 | Jagung pipilan kering | 17 | 21 |
 | Kedelai biji kering lokal | 3 | 35 |
 | Bawang merah | 13 | 25 |
-| **Jumlah pasangan** | **99** | **167** |
+| **Jumlah pasangan** | **100** | **166** |
 
-Sebanyak 99 dari 266 pasangan (37,2%) memiliki observasi lokal di 23 provinsi. Angka ini mengukur isi arsip pada tanggal tersebut. Harga harian bisa berubah. Contoh per 30 Desember, cabai merah keriting di [Jawa Timur](https://api-panelhargav2.badanpangan.go.id/api/front/harga-pangan-informasi?province_id=15&level_harga_id=1) Rp40.538/kg, sedangkan nasional Rp59.721/kg. Penggunaan angka nasional sebagai harga lokal akan menghasilkan selisih semu Rp19.183/kg. Harga kabupaten atau kota belum diverifikasi.
+Sebanyak 100 dari 266 pasangan (37,6%) memiliki observasi lokal. Untuk 31 Desember, cabai merah keriting di [Jawa Timur](https://api-panelhargav2.badanpangan.go.id/api/front/harga-pangan-informasi?province_id=15&level_harga_id=1) tercatat Rp42.411/kg dan nasional Rp60.765/kg. Menganggap harga nasional sebagai harga Jawa Timur akan menghasilkan selisih semu Rp18.354/kg. Harga kabupaten atau kota belum diverifikasi.
+
+Sebelum sinkronisasi, tidak ada baris harga wilayah yang aktif. Sesudahnya, pembacaan ulang Supabase mengonfirmasi 25 baris aktif termasuk nasional. Hasil ini mencakup 100 harga provinsi dan tujuh harga nasional. Ketersediaan API dari server produksi tetap harus diperiksa setelah masa cache habis. [Laporan lokal](scripts/price-report.ts) dapat dibuat kembali melalui `npm run prices:status` menggunakan profil server.
 
 1. **Ketepatan rekomendasi.** UI membedakan nasional, provinsi, sumber, dan tanggal. Pande memisahkan harga minimum berdasarkan biaya dan target dari opsi acuan pasar yang benar-benar sebanding. Draf mempertahankan acuan saat dibuat. Uji kuitansi dan draf dengan petani untuk memastikan beda bobot awal, bobot dibayar dan harga per kg dipahami.
 2. **Kesegaran data.** Hasil koneksi langsung dari Vercel belum konsisten. Sinkronisasi manual mengisi cache enam jam. Pantau usia observasi dan cakupan per komoditas sebelum demo. Untuk memperluas data, prioritaskan kedelai dan wilayah kosong. Verifikasi sumber produsen tambahan, satuan, mutu, tanggal, tingkat perdagangan dan izin penggunaan sebelum menyatukan data. Jangan mengganti harga produsen dengan eceran.

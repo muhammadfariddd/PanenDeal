@@ -1,6 +1,6 @@
 import { statements } from "./statements.mjs";
 import { type Batch, type Market, dateInput } from "./domain";
-import { archive, feedSchema, validatePrice } from "./market";
+import { archive, feedSchema, validatePrice, priceExpiry } from "./market";
 import {
   fetchPanel,
   panelKey,
@@ -141,7 +141,7 @@ async function regionPrice(
     if (
       !problem &&
       current &&
-      item.observed >= dateInput(Date.now() - 2 * 86400000)
+      priceExpiry(item.observed, item.fetched) > Date.now()
     )
       return panelMarket(item, region, source, item.fetched);
     return {
@@ -149,8 +149,10 @@ async function regionPrice(
       last: panelMarket(item, region, "archive", item.fetched),
     };
   }
-  if (entry && Date.now() - entry.fetched < sixHours)
-    return select(entry, "cache");
+  if (entry && Date.now() - entry.fetched < sixHours) {
+    const hit = select(entry, "cache");
+    if (!("problem" in hit) || hit.problem !== "stale") return hit;
+  }
   if (signal.aborted || cacheOnly) return select(entry, "cache", "unavailable");
   const retry = await cached(db, "retry:" + key);
   if (

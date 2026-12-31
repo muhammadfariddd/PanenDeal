@@ -24,6 +24,8 @@ import {
 import {
   priceNote,
   observationAge,
+  priceExpiry,
+  displayedMarket,
   benchmarkGuide,
   marketVerdict,
   period,
@@ -72,7 +74,27 @@ export function PriceCard({ b, o }: { b: Batch; o: Offer }) {
       active = false;
     };
   }, [b.id, b.crop, b.province, b.grade, b.deal, attempt]);
-  const m = b.deal?.market ?? current ?? o.trace?.market;
+  const original = b.deal?.market ?? current ?? o.trace?.market;
+  const [, updateTime] = useState(0);
+  const now = Date.now();
+  const m = original && !b.deal ? displayedMarket(original, now) : original;
+  const expiry =
+    !b.deal && m && m.source !== "archive" && m.fetched
+      ? priceExpiry(m.observed, m.fetched)
+      : undefined;
+  useEffect(() => {
+    if (b.deal || !original) return;
+    const midnight =
+      Math.floor((now + 7 * 3600000) / 86400000) * 86400000 + 17 * 3600000;
+    const next = Math.min(expiry ?? Infinity, midnight);
+    const tick = () => updateTime((n) => n + 1);
+    const timer = window.setTimeout(tick, Math.max(0, next - Date.now()) + 50);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [b.deal, original, expiry, now]);
   if (!m)
     return (
       <div className="priceReference" role="status">
@@ -163,6 +185,11 @@ export function PriceCard({ b, o }: { b: Batch; o: Offer }) {
         </p>
       ) : (
         <p>{priceNote(m)} Peringkat hanya memakai tawaran panen ini.</p>
+      )}
+      {!!expiry && (
+        <small className="priceExpiry">
+          Periksa lagi mulai {day(expiry)} · {time(expiry)} WIB
+        </small>
       )}
       {!b.deal && <Coverage key={b.id + b.province} initial={b.province} />}
       {!b.deal && (

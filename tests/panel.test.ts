@@ -18,6 +18,13 @@ import {
   benchmarkGuide,
 } from "../src/lib/market";
 import snapshot from "../src/lib/panel-snapshot.json";
+import {
+  checkRegion,
+  updateRegion,
+  verifiedSnapshot,
+} from "../scripts/sync-prices";
+import { type Result, report, reportHtml } from "../scripts/price-report";
+import { displayedMarket, priceExpiry, priceTTL } from "../src/lib/market";
 
 const batch = seed("Uji", "Blitar", true).batches[0];
 const iso = dateInput(),
@@ -310,13 +317,18 @@ test("Nasional memakai permintaan dan cache terpisah, termasuk saat wilayah prod
     }
     return store.has(key) ? [{ content: store.get(key)! }] : [];
   };
+  const archive: Record<string, Prices> = snapshot.regions;
+  const noPrice = provinces.find(
+    (p) => producerRegions[p] && !archive[p]?.[batch.crop],
+  );
+  assert.ok(noPrice);
   const urls: string[] = [];
   const fetcher: typeof fetch = async (url) => {
     urls.push(String(url));
     const local = String(url).includes("province_id=");
     return Response.json({
       ...payload,
-      request_data: [{ ...request, nasional: local ? "Riau" : "Nasional" }],
+      request_data: [{ ...request, nasional: local ? noPrice : "Nasional" }],
       data: local ? [] : [chili],
     });
   };
@@ -336,7 +348,7 @@ test("Nasional memakai permintaan dan cache terpisah, termasuk saat wilayah prod
   assert.equal(urls[0], panelURL + "?level_harga_id=1");
   assert.ok(store.has(panelKey("Nasional")));
   const second = await producerPrice(
-    { ...batch, province: "Riau" },
+    { ...batch, province: noPrice },
     db,
     fetcher,
     "panel",
@@ -344,8 +356,8 @@ test("Nasional memakai permintaan dan cache terpisah, termasuk saat wilayah prod
   assert.equal(second.fallback, "missing");
   assert.equal(second.source, "cache");
   assert.equal(second.region, "Nasional");
-  assert.ok(!store.has(panelKey("Riau")));
-  assert.ok(store.has("retry:" + panelKey("Riau")));
+  assert.ok(!store.has(panelKey(noPrice)));
+  assert.ok(store.has("retry:" + panelKey(noPrice)));
   assert.equal(urls.length, 2);
   assert.throws(() => parsePanel(payload, "Nasional"));
 });
@@ -472,4 +484,126 @@ test("Cache rusak, harga negatif, atau tanggal mendatang ditolak", () => {
   ])
     assert.equal(readPanelRecord(JSON.stringify(item), now), undefined);
   assert.equal(readPanelRecord("{broken"), undefined);
+});
+
+test("Sisa masa acuan mengikuti batas enam jam dan pergantian tanggal WIB", () => {
+  const fetched = Date.parse("2026-12-31T21:30:00+07:00");
+  const staleAt = Date.parse("2027-01-01T00:00:00+07:00");
+  assert.equal(priceExpiry("2026-12-31", fetched), fetched + priceTTL);
+  assert.equal(priceExpiry("2026-12-29", fetched), staleAt);
+  const item = {
+    ...priceFallback(batch, "offline"),
+    fetched,
+    observed: "2026-12-29",
+    source: "cache" as const,
+  };
+  assert.equal(displayedMarket(item, staleAt - 1).source, "cache");
+  assert.equal(displayedMarket(item, staleAt).source, "archive");
+  assert.equal(displayedMarket(item, staleAt).fallback, "stale");
+  assert.equal(item.source, "cache");
+  assert.equal(marketVerdict(displayedMarket(item, staleAt), 26000), null);
+});
+
+test("Status hanya membaca cache dan memisahkan nasional, provinsi, serta arsip", async () => {
+  const at = Date.now();
+  const entry = JSON.stringify({
+    fetched: at,
+    prices: { [batch.crop]: { observed: iso, price: 42123 } },
+  });
+  let reads = 0;
+  const region = await checkRegion(
+    "Jawa Timur",
+    async (sql, args) => {
+      assert.ok(sql.startsWith("select"));
+      assert.deepEqual(args, ["panel:v1:15", 0]);
+      reads++;
+      return [{ content: entry }];
+    },
+    at,
+  );
+  assert.equal(reads, 1);
+  const rows: Result[] = [
+    region,
+    { ...region, region: "Nasional" },
+    { region: "DKI Jakarta", status: "unmonitored", note: "Tidak dipantau" },
+  ];
+  const fresh = report(rows, at + priceTTL - 1);
+  assert.equal(fresh.observations, 1);
+  assert.equal(fresh.national, 1);
+  assert.equal(fresh.active, 1);
+  assert.equal(fresh.monitored, 1);
+  const expired = report(rows, at + priceTTL);
+  assert.equal(expired.active, 0);
+  assert.equal(expired.national, 0);
+  assert.equal(expired.rows[0].items[0].kind, "archive");
+  assert.equal(expired.rows[2].active, 0);
+  assert.match(reportHtml(fresh, false), /Rp42.123/);
+});
+
+test("Laporan membedakan kegagalan Panel, pembacaan, penulisan, dan verifikasi tanpa kunci", async () => {
+  const panel = async () => Response.json(payload);
+  const problem = () => {
+    throw Error("TEST_INTERNAL_DETAIL");
+  };
+  const read = await updateRegion("Jawa Timur", async () => problem(), panel);
+  const write = await updateRegion(
+    "Jawa Timur",
+    async (sql) => (sql.startsWith("insert") ? problem() : []),
+    panel,
+  );
+  const verify = await updateRegion("Jawa Timur", async () => [], panel);
+  const source = await updateRegion(
+    "Jawa Timur",
+    async () => [],
+    async () => Response.json({ status: "fail" }),
+  );
+  assert.match(read.note, /dibaca/);
+  assert.match(write.note, /Penulisan/);
+  assert.match(verify.note, /diverifikasi/);
+  assert.equal(source.status, "panelError");
+  const data = report([source, read, write, verify]);
+  assert.equal(data.failed, 4);
+  assert.doesNotMatch(reportHtml(data, true), /TEST_INTERNAL_DETAIL/);
+  assert.doesNotMatch(JSON.stringify(data), /TEST_INTERNAL_DETAIL/);
+});
+test("Arsip bawaan hanya boleh diperbarui dari sinkronisasi lengkap tanpa kehilangan cakupan", () => {
+  const prices: Record<string, Prices> = snapshot.regions;
+  const now = Date.now();
+  const entries: Result[] = provinces
+    .filter((r) => producerRegions[r])
+    .map((region) => ({
+      region,
+      status: prices[region] ? ("saved" as const) : ("empty" as const),
+      note: "",
+      record: prices[region]
+        ? { fetched: now, prices: prices[region] }
+        : undefined,
+    }));
+  entries.unshift({
+    region: "Nasional",
+    status: "saved",
+    record: { fetched: now, prices: snapshot.national },
+    note: "",
+  });
+  assert.ok(verifiedSnapshot(entries, now));
+  assert.equal(verifiedSnapshot(entries.slice(1), now), undefined);
+  assert.equal(verifiedSnapshot(entries, now + priceTTL), undefined);
+  assert.equal(
+    verifiedSnapshot(
+      entries.map((row) =>
+        row.region === "Jawa Timur" ? { ...row, status: "empty" } : row,
+      ),
+      now,
+    ),
+    undefined,
+  );
+  assert.equal(
+    verifiedSnapshot(
+      entries.map((row) =>
+        row.region === "Nasional" ? { ...row, status: "cacheError" } : row,
+      ),
+      now,
+    ),
+    undefined,
+  );
 });

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { rp, dateInput, type Market } from "../src/lib/domain";
-import { observationAge, period } from "../src/lib/market";
+import { rp, dateInput, type Market, day, time } from "../src/lib/domain";
+import { observationAge, period, priceExpiry } from "../src/lib/market";
 
 const mode = process.env.PD_PRICE_TEST;
 const production = mode === "vercel";
@@ -56,6 +56,14 @@ test("Acuan Bapanas hanya untuk panen milik sesi, tanpa Gemini", async ({
     await expect(card).toContainText(period(m));
     await expect(card).toContainText(observationAge(m.observed));
     await expect(card).toContainText(m.region);
+    if (m.source === "archive")
+      await expect(card.locator(".priceExpiry")).toHaveCount(0);
+    else {
+      const ends = priceExpiry(m.observed, m.fetched!);
+      await expect(card.locator(".priceExpiry")).toContainText(
+        day(ends) + " · " + time(ends) + " WIB",
+      );
+    }
     await expect(card).toContainText(
       m.source === "archive" ? "Historis" : "Sebelum potongan",
     );
@@ -135,5 +143,51 @@ test("Acuan Bapanas hanya untuk panen milik sesi, tanpa Gemini", async ({
   } finally {
     await page.request.post(api, { data: { action: "logout" } });
     expect((await page.request.get(path)).status()).toBe(401);
+  }
+});
+
+test("Kartu yang tetap terbuka menandai harga historis saat cache berakhir", async ({
+  page,
+}) => {
+  test.skip(
+    mode !== "local" ||
+      !["localhost", "127.0.0.1"].includes(new URL(site).hostname),
+  );
+  const now = new Date("2026-12-31T11:00:00+07:00");
+  await page.clock.install({ time: now });
+  const price: Market = {
+    price: 42411,
+    region: "Jawa Timur",
+    observed: "2026-12-31",
+    provider: "panel",
+    fetched: now.getTime() - 6 * 3600000 + 60000,
+    source: "cache",
+    comparable: false,
+    reference: "https://panelharga.badanpangan.go.id/harga-produsen",
+  };
+  await page.route("**/api/panen?view=price&batch=cabai", (route) =>
+    route.fulfill({ json: { market: price } }),
+  );
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Coba Demo Gratis", exact: true })
+    .first()
+    .click();
+  try {
+    await expect(
+      page.getByRole("heading", { name: "Halo, Slamet!" }),
+    ).toBeVisible();
+    await page.goto("/panen/cabai");
+    const card = page.locator(".priceReference");
+    await expect(card).toContainText("Tersimpan");
+    await expect(card).toContainText("Sebelum potongan");
+    await expect(card).toContainText("Periksa lagi mulai");
+    await page.clock.fastForward(61000);
+    await expect(card).toContainText("Historis");
+    await expect(card).not.toContainText("Sebelum potongan");
+    await expect(card.locator(".priceExpiry")).toHaveCount(0);
+    await expect(page.getByText("Bu Sari unggul Rp930.000")).toBeVisible();
+  } finally {
+    await page.request.post("/api/panen", { data: { action: "logout" } });
   }
 });

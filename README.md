@@ -200,7 +200,7 @@ Buka **Coba Demo Gratis → Cabai Merah Keriting → Proses Pande**. Buka **Caku
 - Rute `GET /api/panen?view=price&batch=cabai` memeriksa sesi dan mengambil wilayah dari panen milik akun. Batas waktu jaringan empat detik, cache database enam jam per wilayah dengan entri nasional terpisah. Jika sumber tidak dapat dijangkau atau seluruh harga kosong, server menunggu lima menit sebelum mencoba lagi.
 - Server mencocokkan komoditas, kode, tingkat harga, wilayah, satuan dan tanggal WIB. Bila angka hari ini kosong atau nol, angka kemarin hanya dipakai bila tanggal pada baris dan metadata cocok. Harga penggilingan ditandai terpisah. Panel tidak menyatakan mutu dan biaya spesifik petani. Oleh sebab itu, selisih harga awal tidak digunakan untuk memberi vonis kewajaran bersih atau mengubah peringkat penawaran.
 - Prioritasnya harga provinsi yang sesuai, arsip provinsi berumur maksimal dua hari, lalu harga nasional harian. Saat jaringan gagal, server memeriksa cache nasional tanpa menunggu koneksi kedua. Bila semuanya kosong, aplikasi dapat menampilkan arsip provinsi yang lebih lama atau arsip nasional. Label **Dari sumber** berarti respons API langsung, **Tersimpan** berarti cache, dan **Historis** berarti arsip bertanggal. Data nasional tidak menentukan peringkat maupun selisih terhadap tawaran lokal.
-- `src/lib/panel-snapshot.json` memuat direktori 25 provinsi produsen, 99 observasi di 23 provinsi dan 7 harga nasional bertanggal 30–31 Desember 2026. Jalankan `npm run prices:snapshot` untuk memeriksa cakupan dan `npm run prices:snapshot -- --write` untuk memperbarui direktori serta arsip dari API. Tinjau perubahan sebelum menerbitkan ulang. Isi menu arsip mengikuti versi aplikasi, terpisah dari cache enam jam.
+- `src/lib/panel-snapshot.json` memuat direktori 25 provinsi produsen, 100 observasi di 24 provinsi dan 7 harga nasional bertanggal 30–31 Desember 2026. Jalankan `npm run prices:snapshot` untuk memeriksa cakupan dan `npm run prices:snapshot -- --write` untuk memperbarui direktori serta arsip dari API. Tinjau perubahan sebelum menerbitkan ulang. Isi menu arsip mengikuti versi aplikasi, terpisah dari cache enam jam.
 - Pande menampilkan harga minimum, hasil simulasi terhadap target dan alternatif ongkir. Edit harga dalam draf untuk memeriksa selisih bersih sebelum menyetujui. Draf menyimpan sumber yang diperiksa saat penyusunan.
 - Untuk menguji mode panel di Chrome pada server lokal aktif, jalankan `$env:PD_PRICE_TEST='local'` lalu `npm.cmd run e2e -- tests/price.spec.ts --output test-results/panel` di PowerShell. Nilai `vercel` menjalankan pemeriksaan serupa di domain publik dengan sesi demo yang dikeluarkan setelah uji. Hapus variabel tersebut setelah selesai. Uji ini melaporkan sumber sebenarnya termasuk jika beralih ke arsip.
 
@@ -211,15 +211,23 @@ Aplikasi menyertakan harga nasional tujuh komoditas dari [publikasi Bapanas bula
 Fungsi Vercel menggunakan satu region Singapura (`sin1`) dekat basis data Supabase. Jika Panel Harga tidak dapat diakses dari server, sinkronkan dari komputer Windows yang memiliki profil PanenDeal. Pastikan layanan Bapanas bisa diakses dari komputer tersebut.
 
 ```powershell
-# Semua wilayah yang didukung dan nasional
+# Lihat status saat ini, tanpa menulis ke Supabase atau menghubungi Bapanas
+npm.cmd run prices:status
+# Sinkronkan harga nasional dan wilayah produsen
 npm.cmd run prices:sync
 # Atau batasi cakupan
 npm.cmd run prices:sync -- "Nasional" "Jawa Timur" "Jawa Barat"
+# Pilihan satu kali untuk menyegarkan cache sekaligus menyiapkan arsip versi baru
+npm.cmd run prices:sync -- --refresh-archive
 ```
 
 Tanpa argumen, perintah memeriksa harga nasional dan semua provinsi produsen yang terdaftar di arsip aplikasi. Perintah mengambil data publik langsung dari Panel Harga, memvalidasinya, menyimpan hasil ke cache `pd_prices` melalui fungsi Edge, lalu membaca ulang hasilnya. Wilayah tanpa harga valid dilewati. Cache aktif yang lebih baru atau lebih lengkap dipertahankan. Tidak ada perubahan pada akun, transaksi, dan hak akses pengguna. Kunci server hanya digunakan pada koneksi ke Supabase.
 
-Cache berlaku enam jam sejak pengambilan. Umur harga dihitung dari **tanggal observasi** berdasarkan kalender WIB. Tidak ada tugas terjadwal. Saat cache habis, kunjungan berikutnya memicu permintaan dari Vercel. Jika Panel tidak merespons atau seluruh harga kosong, server mencatat jeda lima menit terpisah dari data harga terakhir. Pembaruan parsial menyimpan satu observasi terakhir per komoditas dengan waktu pengambilan aslinya.
+Cache berlaku paling lama enam jam sejak pengambilan. Tanggal observasi dihitung dengan kalender WIB. Kartu harga menampilkan waktu pemeriksaan berikutnya. Bila halaman masih terbuka setelah batas enam jam atau tanggal observasi melewati dua hari, nilai berganti menjadi **Historis** dan selisih terhadap tawaran disembunyikan. Tidak ada tugas terjadwal. Gunakan **Cek ulang** untuk meminta harga lagi. Server mempertahankan jeda lima menit ketika Panel gagal merespons atau seluruh harga kosong. Pembaruan parsial mempertahankan harga terakhir dengan waktu pengambilan aslinya.
+
+**Laporan untuk tim.** Perintah penuh membuat laporan HTML dan JSON di `.panen/status-harga.*` atau `.panen/sinkronisasi-harga.*`. Pemeriksaan beberapa wilayah menambahkan akhiran `-pilihan`. Buka HTML secara lokal untuk menyaring wilayah aktif, historis, gagal, atau di luar pantauan produsen. Setiap harga memiliki tanggal observasi. Nilai aktif juga menampilkan batas cek ulang. Angka pada laporan berlaku saat pengambilan dan tidak diperbarui otomatis. Laporan membedakan kegagalan sumber harga, pembacaan cache, penulisan dan verifikasi. Harga nasional berdiri sendiri.
+
+**Arsip bawaan.** Pilihan `--refresh-archive` hanya berlaku untuk sinkronisasi semua wilayah. Skrip memastikan direktori cocok dan hasil yang disimpan dapat dibaca kembali. Arsip lama dipertahankan jika ada kegagalan, harga nasional tidak lengkap, atau pasangan provinsi dan komoditas yang sudah ada hilang atau mundur tanggalnya. Tinjau perubahan `src/lib/panel-snapshot.json` sebelum deployment. Sinkronisasi biasa tidak menyunting berkas tersebut.
 
 Kartu menandai harga lama sebagai **Historis** dan menyertakan tanggalnya. Data itu tidak menghasilkan selisih harga tawaran terhadap pasar, penilaian kewajaran, atau rekomendasi berbasis acuan. Jika belum ada observasi tersimpan, aplikasi tetap dapat menggunakan arsip bawaan. Cakupan arsip statis tidak berubah saat cache diperbarui.
 

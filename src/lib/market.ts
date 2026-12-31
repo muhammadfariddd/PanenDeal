@@ -111,6 +111,29 @@ export function benchmarkGuide(
   );
   return { floor, suggested };
 }
+export const priceTTL = 6 * 60 * 60 * 1000;
+
+// Daily observations are usable through the second following day in WIB.
+// The six-hour window starts when the server fetched the data, not on display.
+export function priceExpiry(observed: string, fetched: number) {
+  return Math.min(
+    fetched + priceTTL,
+    Date.parse(observed + "T00:00:00+07:00") + 3 * 86400000,
+  );
+}
+
+export function displayedMarket(m: Market, now = Date.now()): Market {
+  if (m.source === "archive") return m;
+  if (
+    m.fetched &&
+    m.fetched <= now &&
+    m.observed <= dateInput(now) &&
+    priceExpiry(m.observed, m.fetched) > now
+  )
+    return m;
+  return { ...m, source: "archive", comparable: false, fallback: "stale" };
+}
+
 export function observationAge(observed: string, now = Date.now()) {
   if (!z.iso.date().safeParse(observed).success) return "";
   const days = (Date.parse(dateInput(now)) - Date.parse(observed)) / 86400000;
@@ -150,7 +173,8 @@ export function priceNote(m: Market) {
       missing: "Harga harian komoditas ini belum tersedia di provinsimu.",
       unavailable: "Panel Harga belum dapat dijangkau.",
       offline: "Mode arsip aktif.",
-      stale: "Acuan harian sudah lewat.",
+      stale:
+        "Waktu pemeriksaan ulang sudah tiba. Cek ulang untuk memperbarui harga.",
     }[m.fallback ?? "missing"];
     if (m.region === "Nasional")
       return (

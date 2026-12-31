@@ -8,19 +8,21 @@
 |---|---|---|
 | 1 | §9.1 dan §6.3.F — Tujuan webhook | [Pengirim HTTPS](src/lib/webhook.ts) memeriksa semua alamat hasil resolusi sebelum setiap pengiriman, termasuk pengiriman ulang. Satu alamat yang ditolak membatalkan seluruh permintaan. Koneksi memakai alamat yang lolos dengan nama domain asli untuk TLS. [Tes](tests/webhook.test.ts) menggunakan DNS dan penerima tiruan. Pengujian penerima eksternal sungguhan masih terpisah. |
 | 2 | §9.1 dan §9.2 — Pembatasan skrip | [Kebijakan halaman aplikasi](src/proxy.ts) memakai nonce baru per permintaan untuk login, daftar dan ruang kerja. [Beranda](next.config.ts) tetap statis dengan pembatasan dasar dan skrip inline untuk memulai Next.js. [Uji Chrome](tests/security.spec.ts) memeriksa kebijakan, pergantian nonce, serta interaksi sesi demo. |
+| 3 | §6.3.D, §7.2 dan §9.3 — Keandalan Bapanas | [Laporan harga](scripts/price-report.ts) memisahkan harga provinsi dan nasional. Pada 31 Desember 2026 pukul 18.54 WIB, 24 dari 25 provinsi produsen memiliki sedikitnya satu harga aktif. [Kartu harga](src/components/Review.tsx) menandai acuan kedaluwarsa sebagai historis dan menyembunyikan perbandingan. |
 
 ### Hasil pengujian lokal pada 31 Desember 2026
 
 - Pemeriksaan TypeScript dan build produksi berhasil. Beranda tetap statis.
-- Sebanyak 56 tes unit dan integrasi lulus. Lima tes khusus pengiriman mencakup persyaratan URL, IP privat dan campuran, koneksi ke alamat terverifikasi, pengalihan, pemeriksaan ulang serta batas waktu DNS.
-- Sebanyak 23 skenario Chrome lulus. Delapan pemuatan halaman dinamis menghasilkan delapan nonce berbeda tanpa pelanggaran CSP atau kesalahan JavaScript pada skenario pemeriksaan. Percobaan awal mencatat sembilan peringatan karena Zod memeriksa dukungan pembuatan kode dinamis. Konfigurasi `jitless` di peramban menghilangkan peringatan tanpa menambahkan izin `unsafe-eval` ke produksi.
+- Sebanyak 60 tes unit dan integrasi lulus. Lima tes khusus pengiriman mencakup persyaratan URL, IP privat dan campuran, koneksi ke alamat terverifikasi, pengalihan, pemeriksaan ulang serta batas waktu DNS.
+- Sebanyak 24 skenario Chrome lulus, termasuk [perubahan status harga](tests/price.spec.ts) ketika batas waktu terlewati pada halaman yang tetap terbuka. Delapan pemuatan halaman dinamis menghasilkan delapan nonce berbeda tanpa pelanggaran CSP atau kesalahan JavaScript pada skenario pemeriksaan. Percobaan awal mencatat sembilan peringatan karena Zod memeriksa dukungan pembuatan kode dinamis. Konfigurasi `jitless` di peramban menghilangkan peringatan tanpa menambahkan izin `unsafe-eval` ke produksi.
 - Uji memakai SQLite, sesi demo, penerima internal serta simulasi DNS dan HTTPS. Hasil ini tidak mencakup koneksi ke penerima webhook pihak ketiga, akun produksi atau panggilan Gemini sungguhan.
 
 ## Sebelum demonstrasi
 
+**Pemeriksaan harga setiap kali akan demo.** Jalankan `npm run prices:status` lalu bandingkan satu harga provinsi dan satu harga nasional di Vercel. Status saat sinkronisasi tidak menjamin API bisa diakses setelah masa cache habis. Periksa kembali sumber dan tanggal pada saat demo.
+
 | Urutan | Kekurangan dan dampak | Kriteria selesai |
 |---|---|---|
-| 3 | **Keandalan Bapanas** · §6.3.D, §7.2, §9.3. Koneksi lokal pernah memberikan harga yang lebih baru saat Vercel masih memakai arsip. Cakupan 38 provinsi pada pilihan wilayah tidak menjamin semua komoditas punya harga lokal. | Bandingkan satu harga provinsi dan satu acuan nasional di produksi sebelum demo. Catat wilayah, sumber, tanggal observasi, jam pengambilan dan selisih umur. Uji putus koneksi serta pergantian cache enam jam. Nilai historis dan nasional tetap tidak memengaruhi peringkat lokal. |
 | 4 | **Ekstraksi Gemini dan klarifikasi angka** · §6.3.D. Dua skenario analisis sebelumnya belum membuktikan ekstraksi bebas melalui model langsung. | Gunakan pesan sintetis dalam kuota yang disetujui. Uji harga ganda, biaya dalam persen, susut kosong, bobot bertentangan dan layanan tidak tersedia. Bandingkan angka pada formulir dan hasil bersih dengan kalkulator. Pastikan ekstraksi tidak menghasilkan pengiriman atau penguncian. |
 | 5 | **Waktu respons dan uji lapangan** · §4, §9.2–9.4. Uji Chrome otomatis belum mengukur pengalaman petani pada ponsel nyata. | Catat waktu analisis dan eksekusi persetujuan terpisah pada akses pertama serta akses berulang. Bandingkan dengan target PRD di bawah 8 detik dan 5 detik. Uji keyboard, pembaca layar, dikte, penolakan mikrofon, serta pelafalan nominal pada perangkat sasaran. |
 | 6 | **Bukti lomba dan rencana cadangan** · §6.3.E–H. Demo bergantung pada jaringan, data contoh dan kuota. | Latih satu alur lengkap dari pesan sampai nota. Perlihatkan jejak alat, persetujuan pertama, tanda terima internal, persetujuan akhir, PDF dan riwayat. Ulangi dengan mode lokal serta arsip, lalu beri label yang jelas pada bukti tiap mode. |
