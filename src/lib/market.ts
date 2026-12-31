@@ -111,6 +111,18 @@ export function benchmarkGuide(
   );
   return { floor, suggested };
 }
+export function observationAge(observed: string, now = Date.now()) {
+  if (!z.iso.date().safeParse(observed).success) return "";
+  const days = (Date.parse(dateInput(now)) - Date.parse(observed)) / 86400000;
+  return days < 0
+    ? ""
+    : days === 0
+      ? "hari ini"
+      : days === 1
+        ? "kemarin"
+        : days + " hari lalu";
+}
+
 export function period(m: Market) {
   return m.observed === "2026-08"
     ? "Agustus 2026"

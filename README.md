@@ -190,7 +190,9 @@ npm.cmd run prices:sync -- "Nasional" "Jawa Timur" "Jawa Barat"
 
 Tanpa argumen, perintah memeriksa harga nasional dan semua provinsi produsen yang terdaftar di arsip aplikasi. Perintah mengambil data publik langsung dari Panel Harga, memvalidasinya, menyimpan hasil ke cache `pd_prices` melalui fungsi Edge, lalu membaca ulang hasilnya. Wilayah tanpa harga valid dilewati. Cache aktif yang lebih baru atau lebih lengkap dipertahankan. Tidak ada perubahan pada akun, transaksi, dan hak akses pengguna. Kunci server hanya digunakan pada koneksi ke Supabase.
 
-Cache berlaku enam jam sejak data diambil. Waktu pengambilan berbeda dari tanggal observasi harga. Tidak ada tugas terjadwal. Setelah cache habis, kunjungan berikutnya memicu permintaan dari Vercel. Apabila gagal, kartu harga kembali menampilkan arsip bertanggal.
+Cache berlaku enam jam sejak pengambilan. Umur harga dihitung dari **tanggal observasi** berdasarkan kalender WIB. Tidak ada tugas terjadwal. Saat cache habis, kunjungan berikutnya memicu permintaan dari Vercel. Jika Panel tidak merespons atau seluruh harga kosong, server mencatat jeda lima menit terpisah dari data harga terakhir. Pembaruan parsial menyimpan satu observasi terakhir per komoditas dengan waktu pengambilan aslinya.
+
+Kartu menandai harga lama sebagai **Historis** dan menyertakan tanggalnya. Data itu tidak menghasilkan selisih harga tawaran terhadap pasar, penilaian kewajaran, atau rekomendasi berbasis acuan. Jika belum ada observasi tersimpan, aplikasi tetap dapat menggunakan arsip bawaan. Cakupan arsip statis tidak berubah saat cache diperbarui.
 
 #### Alternatif penyedia dengan format khusus
 

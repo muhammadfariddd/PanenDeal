@@ -23,6 +23,7 @@ import {
 } from "@/lib/domain";
 import {
   priceNote,
+  observationAge,
   benchmarkGuide,
   marketVerdict,
   period,
@@ -92,6 +93,7 @@ export function PriceCard({ b, o }: { b: Batch; o: Offer }) {
         )}
       </div>
     );
+  const age = !b.deal && observationAge(m.observed);
   const daily = m.source !== "archive";
   const diff = o.price - m.price;
   const showGap =
@@ -136,6 +138,7 @@ export function PriceCard({ b, o }: { b: Batch; o: Offer }) {
       )}
       <small>
         {m.region} · {period(m)}
+        {age && " · " + age}
         {m.region === "Nasional" && b.province && " · Panen di " + b.province}
         {b.crop === "Kedelai Biji Kering" && m.provider === "panel"
           ? " · Kedelai lokal"

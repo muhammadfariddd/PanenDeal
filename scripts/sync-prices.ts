@@ -6,9 +6,9 @@ import {
   panelKey,
   priceTTL,
   producerRegions,
-  observation,
   type PanelRegion,
 } from "../src/lib/panel";
+import { mergePanelRecord, readPanelRecord } from "../src/lib/panel-cache";
 import { edgeQuery, serverSettings } from "../src/lib/edge.mjs";
 import { statements } from "../src/lib/statements.mjs";
 
@@ -28,29 +28,24 @@ export async function syncRegion(
   const count = Object.keys(prices).length;
   if (!count) return "Tidak ada observasi valid";
   const fetched = Date.now();
-  const [active] = await db(statements.price, [key, fetched]);
-  if (active) {
-    const old = JSON.parse(String(active.content));
-    if (!old.failed && old.prices) {
-      if (
-        old.fetched >= fetched ||
-        crops.some((crop) => {
-          const previous = observation.safeParse(old.prices[crop]);
-          return (
-            previous.success &&
-            (!prices[crop] || prices[crop].observed < previous.data.observed)
-          );
-        })
-      )
-        return "Cache aktif dipertahankan";
-    }
-  }
-  const value = JSON.stringify({ fetched, prices });
+  const [row] = await db(statements.price, [key, 0]);
+  const old = readPanelRecord(row?.content, fetched);
+  const record = mergePanelRecord(old, prices, fetched);
+  if (
+    old &&
+    fetched - old.fetched < priceTTL &&
+    (old.fetched >= fetched ||
+      crops.some((crop) => old.prices[crop] && !record.prices[crop]))
+  )
+    return "Cache aktif dipertahankan";
+  const updated = Object.keys(record.prices).length;
+  if (!updated) return "Arsip lebih baru dipertahankan";
+  const value = JSON.stringify(record);
   await db(statements.cachePrice, [key, value, fetched + priceTTL]);
   const [saved] = await db(statements.price, [key, Date.now()]);
   if (!saved || String(saved.content) !== value)
     throw Error("Cache belum dapat diverifikasi");
-  return count + " harga tersimpan dan terverifikasi";
+  return updated + " harga tersimpan dan terverifikasi";
 }
 async function main() {
   serverSettings();

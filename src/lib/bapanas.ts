@@ -5,13 +5,17 @@ import {
   fetchPanel,
   panelKey,
   priceTTL as sixHours,
-  observation,
   panelMarket,
   producerRegions,
   readPriceJSON,
   type Prices,
   type PanelRegion,
 } from "./panel";
+import {
+  mergePanelRecord,
+  readPanelRecord,
+  type PanelRecord,
+} from "./panel-cache";
 import snapshot from "./panel-snapshot.json";
 import { query } from "./db";
 
@@ -75,32 +79,42 @@ async function persist(db: Query, key: string, data: object, ttl = sixHours) {
   }
 }
 
-type PanelResult = { fetched: number; prices: Prices; failed?: boolean };
-const pending = new Map<string, Promise<PanelResult>>();
+type Problem = "unavailable" | "missing" | "stale";
+type Result = PanelRecord | { problem: Problem };
+const pending = new Map<string, Promise<Result>>();
+
 async function fetchAndCache(
   region: PanelRegion,
   signal: AbortSignal,
   db: Query,
   fetcher: typeof fetch,
   key: string,
-): Promise<PanelResult> {
+  old?: PanelRecord,
+): Promise<Result> {
+  let problem: Problem;
   try {
     const prices = await fetchPanel(region, fetcher, producerRegions, signal);
-    const record = { fetched: Date.now(), prices };
-    await persist(
-      db,
-      key,
-      record,
-      Object.keys(prices).length ? sixHours : retryAfter,
-    );
-    return record;
+    if (Object.keys(prices).length) {
+      const record = mergePanelRecord(old, prices, Date.now());
+      if (Object.keys(record.prices).length) {
+        await persist(db, key, record);
+        return record;
+      }
+      problem = "stale";
+    } else problem = "missing";
   } catch {
-    const record = { fetched: Date.now(), prices: {}, failed: true };
-    await persist(db, key, record, retryAfter);
-    return record;
+    problem = "unavailable";
   }
+  await persist(
+    db,
+    "retry:" + key,
+    { fetched: Date.now(), problem },
+    retryAfter,
+  );
+  return { problem };
 }
-type Lookup = Market | "unavailable" | "missing" | "stale";
+
+type Lookup = Market | { problem: Problem; last?: Market };
 async function regionPrice(
   region: PanelRegion,
   crop: Batch["crop"],
@@ -110,35 +124,63 @@ async function regionPrice(
   cacheOnly = false,
 ): Promise<Lookup> {
   const key = panelKey(region);
+  // Read expired records for historical display only. Freshness is checked below.
+  const [row] = await db(statements.price, key, 0).catch(() => []);
+  const entry = readPanelRecord(row?.content);
   function select(
-    record: PanelResult,
+    record: PanelRecord | undefined,
     source: "live" | "cache",
-  ): Lookup | undefined {
-    if (record.failed && Date.now() - record.fetched < retryAfter)
-      return "unavailable";
-    if (!record.prices || record.failed) return;
-    const value = record.prices[crop];
-    if (!value) return "missing";
-    const item = observation.safeParse(value);
+    problem?: Problem,
+  ): Lookup {
+    const current = record?.prices[crop];
+    const item =
+      current && record
+        ? { ...current, fetched: record.fetched }
+        : record?.previous?.[crop];
+    if (!item) return { problem: problem ?? "missing" };
     if (
-      item.success &&
-      item.data.observed <= dateInput() &&
-      item.data.observed >= dateInput(Date.now() - 2 * 86400000)
+      !problem &&
+      current &&
+      item.observed >= dateInput(Date.now() - 2 * 86400000)
     )
-      return panelMarket(item.data, region, source, record.fetched);
+      return panelMarket(item, region, source, item.fetched);
+    return {
+      problem: problem ?? (current ? "stale" : "missing"),
+      last: panelMarket(item, region, "archive", item.fetched),
+    };
   }
-  const entry = await cached(db, key);
-  const hit = entry && select(entry, "cache");
-  if (hit) return hit;
-  if (signal.aborted || cacheOnly) return "unavailable";
+  if (entry && Date.now() - entry.fetched < sixHours)
+    return select(entry, "cache");
+  if (signal.aborted || cacheOnly) return select(entry, "cache", "unavailable");
+  const retry = await cached(db, "retry:" + key);
+  if (
+    retry &&
+    Date.now() - retry.fetched < retryAfter &&
+    ["missing", "unavailable", "stale"].includes(retry.problem)
+  )
+    return select(entry, "cache", retry.problem);
   let task = pending.get(key);
   if (!task) {
-    task = fetchAndCache(region, signal, db, fetcher, key).finally(() =>
+    task = fetchAndCache(region, signal, db, fetcher, key, entry).finally(() =>
       pending.delete(key),
     );
     pending.set(key, task);
   }
-  return select(await task, "live") ?? "stale";
+  const result = await task;
+  return "problem" in result
+    ? select(entry, "cache", result.problem)
+    : select(result, "live");
+}
+
+function newestArchive(backup: Market, last?: Market) {
+  if (
+    last &&
+    (last.observed > backup.observed ||
+      (last.observed === backup.observed &&
+        (last.fetched ?? 0) >= (backup.fetched ?? 0)))
+  )
+    return { ...last, fallback: backup.fallback };
+  return backup;
 }
 
 async function panelPrice(
@@ -149,14 +191,14 @@ async function panelPrice(
   const region = b.province;
   const signal = AbortSignal.timeout(4000);
   let reason: NonNullable<Market["fallback"]> = region ? "region" : "province";
+  let localHistory: Market | undefined;
   if (region && producerRegions[region]) {
     const local = await regionPrice(region, b.crop, db, fetcher, signal);
-    if (typeof local !== "string") return local;
-    reason = local;
+    if (!("problem" in local)) return local;
+    reason = local.problem;
+    localHistory = local.last;
   }
-  // A recent local archive is more specific. If the panel is unreachable,
-  // don't spend another network timeout trying the same host.
-  const backup = priceFallback(b, reason);
+  const backup = newestArchive(priceFallback(b, reason), localHistory);
   if (
     backup.region === region &&
     backup.observed >= dateInput(Date.now() - 2 * 86400000)
@@ -170,8 +212,8 @@ async function panelPrice(
     signal,
     reason === "unavailable",
   );
-  if (typeof national !== "string") return { ...national, fallback: reason };
-  return backup;
+  if (!("problem" in national)) return { ...national, fallback: reason };
+  return newestArchive(backup, national.last);
 }
 
 export async function producerPrice(

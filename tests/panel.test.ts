@@ -11,7 +11,12 @@ import {
   readPriceJSON,
   producerRegions,
 } from "../src/lib/panel";
-import { marketVerdict, benchmarkGuide } from "../src/lib/market";
+import { readPanelRecord } from "../src/lib/panel-cache";
+import {
+  observationAge,
+  marketVerdict,
+  benchmarkGuide,
+} from "../src/lib/market";
 import snapshot from "../src/lib/panel-snapshot.json";
 
 const batch = seed("Uji", "Blitar", true).batches[0];
@@ -339,7 +344,132 @@ test("Nasional memakai permintaan dan cache terpisah, termasuk saat wilayah prod
   assert.equal(second.fallback, "missing");
   assert.equal(second.source, "cache");
   assert.equal(second.region, "Nasional");
-  assert.ok(store.has(panelKey("Riau")));
+  assert.ok(!store.has(panelKey("Riau")));
+  assert.ok(store.has("retry:" + panelKey("Riau")));
   assert.equal(urls.length, 2);
   assert.throws(() => parsePanel(payload, "Nasional"));
+});
+
+test("Umur observasi mengikuti pergantian hari di WIB dan tidak mengarang hari untuk arsip bulanan", () => {
+  const now = Date.parse("2026-12-31T17:00:00Z");
+  assert.equal(observationAge("2027-01-01", now), "hari ini");
+  assert.equal(observationAge("2026-12-31", now), "kemarin");
+  assert.equal(observationAge("2026-12-27", now), "5 hari lalu");
+  assert.equal(observationAge("2026-08", now), "");
+  assert.equal(observationAge("2027-01-02", now), "");
+});
+
+function expiredPanel() {
+  const key = panelKey("Jawa Timur");
+  const fetched = Date.now() - 7 * 3600000;
+  const saved = { price: 43567, observed: dateInput(fetched) };
+  const value = JSON.stringify({ fetched, prices: { [batch.crop]: saved } });
+  const rows = new Map([[key, value]]);
+  const db = async (sql: string, ...args: (string | number)[]) => {
+    const lookup = String(args[0]);
+    if (sql.startsWith("insert")) {
+      rows.set(lookup, String(args[1]));
+      return [];
+    }
+    if (
+      lookup === key &&
+      rows.get(key) === value &&
+      Number(args[1]) > fetched + 21600000
+    )
+      return [];
+    return rows.has(lookup) ? [{ content: rows.get(lookup)! }] : [];
+  };
+  return { key, rows, db, fetched, saved, value };
+}
+
+test("Kegagalan dan respons kosong tidak mengganti harga terakhir atau memperpanjang masa berlakunya", async () => {
+  for (const problem of ["unavailable", "missing"]) {
+    const { key, rows, db, fetched, saved, value } = expiredPanel();
+    let calls = 0;
+    const fetcher = async () => {
+      calls++;
+      if (problem === "unavailable") throw Error("offline");
+      return Response.json({ ...payload, data: [] });
+    };
+    for (let i = 0; i < 2; i++) {
+      const price = await producerPrice(batch, db, fetcher, "panel");
+      assert.equal(price.source, "archive");
+      assert.equal(price.fallback, problem);
+      assert.equal(marketVerdict(price, 25000), null);
+      if (
+        saved.observed > snapshot.regions["Jawa Timur"][batch.crop].observed ||
+        fetched >= snapshot.fetched
+      ) {
+        assert.equal(price.price, saved.price);
+        assert.equal(price.fetched, fetched);
+      }
+    }
+    assert.equal(calls, 1);
+    assert.equal(rows.get(key), value);
+    rows.set(
+      "retry:" + key,
+      JSON.stringify({ problem, fetched: Date.now() - 301000 }),
+    );
+    const recovered = await producerPrice(
+      batch,
+      db,
+      async () =>
+        Response.json({ ...payload, data: [{ ...chili, today: 45000 }] }),
+      "panel",
+    );
+    assert.equal(recovered.source, "live");
+    assert.equal(recovered.price, 45000);
+  }
+});
+
+test("Sinkronisasi dan pembacaan parsial mempertahankan arsip tiap komoditas", async () => {
+  const { syncRegion } = await import("../scripts/sync-prices");
+  for (const manual of [true, false]) {
+    const { key, rows, db, fetched, saved } = expiredPanel();
+    const partial = async () => Response.json({ ...payload, data: [paddy] });
+    if (manual)
+      await syncRegion("Jawa Timur", (sql, args) => db(sql, ...args), partial);
+    else await producerPrice(batch, db, partial, "panel");
+    const stored = readPanelRecord(rows.get(key));
+    assert.equal(stored?.prices[batch.crop], undefined);
+    assert.deepEqual(stored?.previous?.[batch.crop], { ...saved, fetched });
+    const price = await producerPrice(batch, db, partial, "panel");
+    assert.equal(price.source, "archive");
+    const fresh = await producerPrice(
+      { ...batch, crop: crops[2] },
+      db,
+      partial,
+      "panel",
+    );
+    assert.equal(fresh.source, "cache");
+    assert.equal(fresh.price, 7976);
+  }
+});
+test("Cache rusak, harga negatif, atau tanggal mendatang ditolak", () => {
+  const now = Date.now();
+  for (const item of [
+    {
+      fetched: now + 1,
+      prices: { [batch.crop]: { observed: iso, price: 45000 } },
+    },
+    { fetched: now, prices: { [batch.crop]: { observed: iso, price: -1 } } },
+    {
+      fetched: now,
+      prices: {},
+      previous: {
+        [batch.crop]: {
+          fetched: now,
+          observed: dateInput(now + 86400000),
+          price: 44000,
+        },
+      },
+    },
+    {
+      fetched: now,
+      prices: { [batch.crop]: { observed: iso, price: 45000 } },
+      failed: true,
+    },
+  ])
+    assert.equal(readPanelRecord(JSON.stringify(item), now), undefined);
+  assert.equal(readPanelRecord("{broken"), undefined);
 });

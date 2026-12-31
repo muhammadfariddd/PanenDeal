@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { rp, dateInput, type Market } from "../src/lib/domain";
-import { period } from "../src/lib/market";
+import { observationAge, period } from "../src/lib/market";
 
 const mode = process.env.PD_PRICE_TEST;
 const production = mode === "vercel";
@@ -54,6 +54,7 @@ test("Acuan Bapanas hanya untuk panen milik sesi, tanpa Gemini", async ({
     const card = page.locator(".priceReference");
     await expect(card).toContainText(rp(m.price) + "/kg");
     await expect(card).toContainText(period(m));
+    await expect(card).toContainText(observationAge(m.observed));
     await expect(card).toContainText(m.region);
     await expect(card).toContainText(
       m.source === "archive" ? "Historis" : "Sebelum potongan",
