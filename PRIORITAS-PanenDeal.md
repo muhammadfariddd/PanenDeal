@@ -1,0 +1,44 @@
+# Prioritas PanenDeal untuk demo GDGoC IPB
+
+**Tinjauan 31 Desember 2026.** Enam bagian MVP memiliki alur utama yang dapat dipakai. Lima masih sebagian, yaitu akun, pengelolaan panen, harga pasar, strategi berbasis acuan, dan pengamanan. [Audit PRD](Audit-PRD-PanenDeal.md) memuat rincian tiap bagian. Urutan di bawah mempertimbangkan risiko bagi petani, dampak kegagalan saat penjurian, dan ketergantungan antarlayanan.
+
+## Tahap yang dikerjakan sekarang
+
+| Urutan | Kebutuhan PRD | Perubahan dan batas pengujian |
+|---|---|---|
+| 1 | §9.1 dan §6.3.F — Tujuan webhook | [Pengirim HTTPS](src/lib/webhook.ts) memeriksa semua alamat hasil resolusi sebelum setiap pengiriman, termasuk pengiriman ulang. Satu alamat yang ditolak membatalkan seluruh permintaan. Koneksi memakai alamat yang lolos dengan nama domain asli untuk TLS. [Tes](tests/webhook.test.ts) menggunakan DNS dan penerima tiruan. Pengujian penerima eksternal sungguhan masih terpisah. |
+| 2 | §9.1 dan §9.2 — Pembatasan skrip | [Kebijakan halaman aplikasi](src/proxy.ts) memakai nonce baru per permintaan untuk login, daftar dan ruang kerja. [Beranda](next.config.ts) tetap statis dengan pembatasan dasar dan skrip inline untuk memulai Next.js. [Uji Chrome](tests/security.spec.ts) memeriksa kebijakan, pergantian nonce, serta interaksi sesi demo. |
+
+### Hasil pengujian lokal pada 31 Desember 2026
+
+- Pemeriksaan TypeScript dan build produksi berhasil. Beranda tetap statis.
+- Sebanyak 56 tes unit dan integrasi lulus. Lima tes khusus pengiriman mencakup persyaratan URL, IP privat dan campuran, koneksi ke alamat terverifikasi, pengalihan, pemeriksaan ulang serta batas waktu DNS.
+- Sebanyak 23 skenario Chrome lulus. Delapan pemuatan halaman dinamis menghasilkan delapan nonce berbeda tanpa pelanggaran CSP atau kesalahan JavaScript pada skenario pemeriksaan. Percobaan awal mencatat sembilan peringatan karena Zod memeriksa dukungan pembuatan kode dinamis. Konfigurasi `jitless` di peramban menghilangkan peringatan tanpa menambahkan izin `unsafe-eval` ke produksi.
+- Uji memakai SQLite, sesi demo, penerima internal serta simulasi DNS dan HTTPS. Hasil ini tidak mencakup koneksi ke penerima webhook pihak ketiga, akun produksi atau panggilan Gemini sungguhan.
+
+## Sebelum demonstrasi
+
+| Urutan | Kekurangan dan dampak | Kriteria selesai |
+|---|---|---|
+| 3 | **Keandalan Bapanas** · §6.3.D, §7.2, §9.3. Koneksi lokal pernah memberikan harga yang lebih baru saat Vercel masih memakai arsip. Cakupan 38 provinsi pada pilihan wilayah tidak menjamin semua komoditas punya harga lokal. | Bandingkan satu harga provinsi dan satu acuan nasional di produksi sebelum demo. Catat wilayah, sumber, tanggal observasi, jam pengambilan dan selisih umur. Uji putus koneksi serta pergantian cache enam jam. Nilai historis dan nasional tetap tidak memengaruhi peringkat lokal. |
+| 4 | **Ekstraksi Gemini dan klarifikasi angka** · §6.3.D. Dua skenario analisis sebelumnya belum membuktikan ekstraksi bebas melalui model langsung. | Gunakan pesan sintetis dalam kuota yang disetujui. Uji harga ganda, biaya dalam persen, susut kosong, bobot bertentangan dan layanan tidak tersedia. Bandingkan angka pada formulir dan hasil bersih dengan kalkulator. Pastikan ekstraksi tidak menghasilkan pengiriman atau penguncian. |
+| 5 | **Waktu respons dan uji lapangan** · §4, §9.2–9.4. Uji Chrome otomatis belum mengukur pengalaman petani pada ponsel nyata. | Catat waktu analisis dan eksekusi persetujuan terpisah pada akses pertama serta akses berulang. Bandingkan dengan target PRD di bawah 8 detik dan 5 detik. Uji keyboard, pembaca layar, dikte, penolakan mikrofon, serta pelafalan nominal pada perangkat sasaran. |
+| 6 | **Bukti lomba dan rencana cadangan** · §6.3.E–H. Demo bergantung pada jaringan, data contoh dan kuota. | Latih satu alur lengkap dari pesan sampai nota. Perlihatkan jejak alat, persetujuan pertama, tanda terima internal, persetujuan akhir, PDF dan riwayat. Ulangi dengan mode lokal serta arsip, lalu beri label yang jelas pada bukti tiap mode. |
+
+## Sebelum pendaftaran umum dan perluasan penggunaan
+
+| Urutan | Kekurangan dan dampak | Kriteria selesai |
+|---|---|---|
+| 7 | **Konfirmasi email** · §6.3.B. Alur kotak masuk nyata belum terverifikasi penuh. | Dengan kotak masuk uji berizin, verifikasi pendaftaran, tautan produksi, login terpisah, tautan lama, kedaluwarsa, kirim ulang dan pesan saat kuota habis. Nilai kebutuhan SMTP khusus berdasarkan hasil pengujian. |
+| 8 | **Ketepatan perbandingan dan rekomendasi** · §6.3.C–D, §7. Tawaran saat ini memakai seluruh stok. Mutu, lokasi dan dasar biaya acuan belum selalu sama. | Tentukan aturan stok parsial sebelum mengaktifkannya. Bandingkan hanya skenario dengan basis bobot setara. Validasi satuan, mutu, waktu, dan tingkat perdagangan sebelum mengaktifkan rekomendasi berbasis pasar. |
+| 9 | **Audit pengiriman dan pertumbuhan data** · §6.3.F–H, §8. JSON akun bertambah bersama jurnal. Inspektor menampilkan jumlah percobaan dan hasil terakhir. | Ukur ukuran serta waktu muat akun dengan banyak panen. Pisahkan riwayat percobaan, pertahankan ID peristiwa saat mencoba ulang, dan uji akses lintas pemilik serta pemulihan nota. |
+| 10 | **Pengerasan lanjutan** · §9.1. Penerima eksternal dan variasi peramban memerlukan validasi tersendiri. | Uji tujuan HTTPS milik tim dengan data sintetis dan persetujuan eksplisit. Periksa tanda tangan, idempotensi, respons gagal, pembatasan jaringan keluar dan kompatibilitas kebijakan skrip. Evaluasi cara memperketat skrip inline beranda tanpa kehilangan kinerja halaman statis. |
+
+## Cara menjalankan pemeriksaan lokal
+
+1. Gunakan salinan proyek yang terpisah dari kredensial produksi dan ikuti [panduan konfigurasi tim](README.md#konfigurasi-untuk-anggota-tim).
+2. Jalankan `npm run check`, `npm test`, dan `npm run build`. Pengujian kebijakan skrip membutuhkan build produksi.
+3. Jalankan `npm start` di terminal pertama. Di PowerShell lain, atur `$env:PD_ACCOUNT_TEST="local"` dan jalankan `npm.cmd run e2e -- tests/security.spec.ts --workers=1`. Uji ini memakai sesi demo, tanpa persetujuan transaksi.
+4. Untuk memeriksa pengiriman internal, gunakan akun demo dan buka **Pengaturan → Inspektor pengiriman** setelah menyetujui draf uji. Pastikan tanda terima hanya muncul di akun pemilik.
+
+Bukti uji lokal, uji produksi dan uji layanan eksternal harus dicatat terpisah. Urutan di atas merupakan rekomendasi kerja tim. Fitur suara adalah tambahan yang diminta pemilik dan berada di luar lingkup awal §2.2.

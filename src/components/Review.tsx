@@ -216,6 +216,7 @@ export function TraceCard({ trace, batch }: { trace: Trace; batch: Batch }) {
           percobaan: l.delivery.attempts,
           percobaan_terakhir: l.delivery.started,
           http: l.status ?? null,
+          ...(l.delivery.blocked && { diblokir_sebelum_kirim: true }),
         }
       : undefined,
   }));
@@ -291,11 +292,13 @@ export function TraceCard({ trace, batch }: { trace: Trace; batch: Batch }) {
               {log.delivery && (
                 <p>
                   {log.delivery.destination} ·{" "}
-                  {log.delivery.state === "done"
-                    ? "Diterima"
-                    : log.delivery.state === "failed"
-                      ? "Belum terkonfirmasi"
-                      : "Sedang dikirim"}
+                  {log.delivery.blocked
+                    ? "Tujuan diblokir"
+                    : log.delivery.state === "done"
+                      ? "Diterima"
+                      : log.delivery.state === "failed"
+                        ? "Belum terkonfirmasi"
+                        : "Sedang dikirim"}
                   {log.status ? " · HTTP " + log.status : ""} ·{" "}
                   {log.delivery.attempts} percobaan
                 </p>

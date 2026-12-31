@@ -568,17 +568,25 @@ export function Negotiation({
             ? external
               ? "Diterima webhook"
               : "Pengiriman uji berhasil"
-            : "Pengiriman belum terkonfirmasi"}
+            : last?.delivery?.blocked
+              ? "Tujuan webhook diblokir"
+              : "Pengiriman belum terkonfirmasi"}
         </h2>
         <span className={"tag " + (!success ? "gold" : "")}>
           {success && <Check />}
-          {last?.status ? "HTTP " + last.status : "Tidak ada respons"} ·{" "}
-          {destination}
+          {last?.delivery?.blocked
+            ? "Pesan tidak dikirim"
+            : last?.status
+              ? "HTTP " + last.status
+              : "Tidak ada respons"}{" "}
+          · {destination}
         </span>
         <p>
-          {external
-            ? "Periksa penerimaan dengan pengepul."
-            : "Pesan belum dikirim ke " + o.name + "."}{" "}
+          {last?.delivery?.blocked
+            ? "Minta pengelola memeriksa alamat tujuan sebelum mencoba lagi."
+            : external
+              ? "Periksa penerimaan dengan pengepul."
+              : "Pesan belum dikirim ke " + o.name + "."}{" "}
           Kamu dapat membuka draf WhatsApp dan memeriksanya sebelum mengirim.
         </p>
         <div className="notice">{last?.message}</div>

@@ -1,3 +1,4 @@
+import { postWebhook, WebhookBlocked, webhookUrl } from "./webhook";
 import { statements } from "./statements.mjs";
 import { createHmac, createHash, randomBytes } from "node:crypto";
 import { Problem, query, save } from "./db";
@@ -9,17 +10,8 @@ const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export function webhookConfig(demo: boolean) {
   const url = process.env.PANENDEAL_WEBHOOK_URL;
   if (!demo && url && process.env.WEBHOOK_SIGNING_SECRET) {
-    try {
-      const parsed = new URL(url);
-      if (
-        parsed.protocol === "https:" &&
-        !parsed.username &&
-        !parsed.password &&
-        /^[a-z\d.-]+\.[a-z]{2,}$/i.test(parsed.hostname) &&
-        !parsed.hostname.endsWith(".local")
-      )
-        return { label: parsed.origin, key: hash(url), url };
-    } catch {}
+    const parsed = webhookUrl(url);
+    if (parsed) return { label: parsed.origin, key: hash(url), url };
   }
   return undefined;
 }
@@ -80,6 +72,7 @@ export async function dispatch(
   if (dest.key !== delivery.hash)
     throw new Problem("Tujuan asli telah berubah.", 409);
   // Commit the approved event before HTTP, using optimistic concurrency for double clicks.
+  delete delivery.blocked;
   await save(id, data, data.revision);
   let success = false;
   try {
@@ -98,25 +91,30 @@ export async function dispatch(
         Date.now(),
       );
     }
-    const res = await fetch(
-      internal ? internalOrigin() + "/api/webhook-sandbox" : dest.url,
-      {
+    const headers = {
+      "Content-Type": "application/json",
+      "X-PanenDeal-Signature": proof,
+      "Idempotency-Key": log.id,
+    };
+    const signal = AbortSignal.timeout(5000);
+    if (internal) {
+      const res = await fetch(internalOrigin() + "/api/webhook-sandbox", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-PanenDeal-Signature": proof,
-          "Idempotency-Key": log.id,
-        },
+        headers,
         body: json,
         redirect: "error",
-        signal: AbortSignal.timeout(5000),
+        signal,
         cache: "no-store",
-      },
-    );
-    log.status = res.status;
-    success = res.ok && (!internal || (await res.json()).id === log.id);
-    if (!internal) await res.body?.cancel();
-  } catch {
+      });
+      log.status = res.status;
+      success = res.ok && (await res.json()).id === log.id;
+    } else {
+      const res = await postWebhook(dest.url, json, headers, signal);
+      log.status = res.status;
+      success = res.ok;
+    }
+  } catch (error) {
+    if (error instanceof WebhookBlocked) delivery.blocked = true;
     /* A timeout means unknown delivery. Retrying uses the same event ID. */
   }
   delivery.state = success ? "done" : "failed";
@@ -124,7 +122,9 @@ export async function dispatch(
     ? dest.key === "internal"
       ? "Diterima sistem uji"
       : "Diterima webhook"
-    : "Pengiriman belum terkonfirmasi";
+    : delivery.blocked
+      ? "Tujuan webhook diblokir sebelum pengiriman"
+      : "Pengiriman belum terkonfirmasi";
   const offer = b.offers.find((x) => x.name === log.name);
   if (offer && success) {
     offer.sent = log.price;

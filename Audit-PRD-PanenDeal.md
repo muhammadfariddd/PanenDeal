@@ -2,6 +2,8 @@
 
 **Keputusan** — Gunakan versi ini untuk latihan alur petani. Gunakan [bukti uji Gemini di Chrome](Bukti-Uji-Gemini.html) untuk mendemonstrasikan perbandingan dan penyusunan draf. Tampilkan asal harga, alat yang dipanggil, dan bukti keputusan petani.
 
+[Daftar 10 prioritas dan kriteria selesai](PRIORITAS-PanenDeal.md) merangkum pekerjaan untuk demo dan uji publik.
+
 ## Pemeriksaan 11 bagian MVP pada 31 Desember 2026
 
 Semua bagian §2.1 memiliki implementasi. **Tersedia** berarti alur utamanya dapat digunakan dan diuji. **Sebagian** berarti masih ada langkah utama yang dibatasi konfigurasi, cakupan sumber, atau implementasi. Kesiapan produksi dan kesesuaian teknis rinci dibahas terpisah.
@@ -18,7 +20,7 @@ Semua bagian §2.1 memiliki implementasi. **Tersedia** berarti alur utamanya dap
 | 8 | Panel dua lapis | Tersedia | [Progres](src/components/AnalysisProgress.tsx) dan [audit](src/components/Review.tsx) menunjukkan langkah, mode, acuan, perubahan draf dan hasil HTTP yang terkait. Data lama tanpa ID analisis tetap bisa dibaca terpisah. |
 | 9 | Dua persetujuan | Tersedia | [Server](src/app/api/panen/route.ts) mengecek sesi, pemilik, revisi dan persetujuan sebelum mengirim atau mengunci. Uji klik ganda dan revisi ada di [alur transaksi](tests/flow.spec.ts). |
 | 10 | Pengiriman dan bukti | Tersedia | [HTTP internal](src/lib/delivery.ts), draf WhatsApp, [PDF](src/lib/receipt.ts), dan riwayat tersedia. Pengiriman ke nomor WhatsApp tetap dilakukan pengguna. Webhook eksternal memakai tujuan yang telah ditentukan pengelola. |
-| 11 | Pengamanan dan layanan gratis | Sebagian | [Pembatasan](src/lib/limits.ts), pemeriksaan kepemilikan, penolakan instruksi dalam pesan dan RLS aktif. Verifikasi DNS tujuan eksternal, CSP ketat dan pembatasan pertumbuhan jurnal masih perlu dikerjakan. |
+| 11 | Pengamanan dan layanan gratis | Sebagian | [Pembatasan](src/lib/limits.ts), pemeriksaan kepemilikan, penolakan instruksi dalam pesan dan RLS aktif. Pemeriksaan DNS dan kebijakan skrip per permintaan diterapkan untuk alur yang relevan. Perlindungan skrip beranda statis, pengujian penerima HTTPS nyata, dan pertumbuhan jurnal masih perlu ditinjau. |
 
 Delapan alamat tampilan pada §3.1 sudah dapat dirutekan. Arsitektur memakai rute aplikasi bersama untuk aksi panen dan sesi. Status dan sebagian besar dokumen masih disimpan per akun. Daftar pekerjaan ini tidak memasukkan fitur di luar lingkup §2.2 seperti pembayaran, dasbor pengepul serta OCR.
 
@@ -36,7 +38,7 @@ Enam dari sebelas bagian memiliki alur utama yang tersedia. Lima masih sebagian.
 
 **Batas pemeriksaan.** Pande mendukung pola angka Indonesia dan klarifikasi melalui formulir. Kalimat bebas yang panjang, ejaan angka lengkap, dan beberapa tawaran dalam satu pesan masih memerlukan tinjauan manual. Masukkan satu pengepul per pesan. Integrasi Gemini untuk ekstraksi dan pelafalan di perangkat pengguna memerlukan pengujian terpisah.
 
-**Prioritas teknis berikutnya menurut §9.1.** Sebelum webhook eksternal diperluas, cek resolusi DNS tujuan dan pastikan koneksi hanya menggunakan alamat publik yang telah diperiksa. [Pengiriman saat ini](src/lib/delivery.ts) membatasi tujuan ke konfigurasi pengelola dan menolak pengalihan. [Konfigurasi header aplikasi](next.config.ts) belum menetapkan CSP ketat. Verifikasi akses masuk melalui kotak surat nyata dan ukur pertumbuhan jurnal akun sebelum uji lapangan.
+**Perkembangan §9.1.** [Pengiriman eksternal](src/lib/webhook.ts) memeriksa seluruh hasil DNS dan mengikat koneksi HTTPS ke satu alamat yang disetujui. Alamat khusus atau privat menghentikan pengiriman. [Halaman akun dan transaksi](src/proxy.ts) memakai izin skrip per permintaan. [Beranda statis](next.config.ts) mempertahankan skrip inline Next.js dengan pembatasan sumber daya dan penangan kejadian HTML. Verifikasi akses melalui kotak surat nyata dan ukur pertumbuhan jurnal akun sebelum uji lapangan.
 
 **Bukti uji lokal 31 Desember 2026.** Pemeriksaan TypeScript dan build produksi berhasil. Sebanyak 51 tes unit dan integrasi serta 22 skenario Chrome lulus. Uji klarifikasi memakai lebar 360 piksel dan dua permintaan ekstraksi lokal. Pada uji harga dari komputer pengembangan, cache panel berisi cabai merah keriting Jawa Timur Rp42.411/kg dan API memberikan acuan nasional Rp60.765/kg untuk panen DKI Jakarta, keduanya bertanggal 31 Desember. Angka ini hanya mencatat hasil uji jaringan saat itu. Arsip bawaan dan cakupan 38 provinsi tetap terpisah.
 
@@ -47,7 +49,7 @@ PRD §2.2 menempatkan dikte di luar kebutuhan MVP. Atas permintaan pemilik, [kon
 ### Prioritas sesudah panel Pande
 
 1. **Kesiapan demonstrasi.** Periksa sumber aktual dan tanggal harga setelah cache enam jam habis. Ukur durasi analisis dan persetujuan di jaringan seluler terhadap target §9.3. Hindari menyebut data historis sebagai harga hari ini.
-2. **Sebelum menerima pengguna umum.** Uji konfirmasi email pada kotak masuk yang diizinkan, batas percobaan akun, isolasi data dan pemulihan PDF. Tinjau pembatasan DNS dan CSP sebelum memperluas tujuan webhook.
+2. **Sebelum menerima pengguna umum.** Uji konfirmasi email pada kotak masuk yang diizinkan, batas percobaan akun, isolasi data dan pemulihan PDF. Uji penerima HTTPS yang dikuasai tim dan tinjau laporan pelanggaran kebijakan skrip sebelum memperluas tujuan webhook.
 3. **Ketahanan riwayat.** Ukur ukuran JSON akun setelah banyak analisis, pisahkan rekaman audit dari pemuatan rutin dan bedakan kesalahan percobaan pengiriman satu per satu. Sekarang hanya jumlah percobaan dan hasil terakhir yang tersedia untuk satu pengiriman.
 4. **Uji petani.** Amati apakah pengguna membedakan per kg awal, per kg setelah susut, target dan harga acuan. Uji keyboard, pembaca layar dan gawai dengan lebar 360 px.
 
@@ -60,10 +62,10 @@ PRD §2.2 menempatkan dikte di luar kebutuhan MVP. Atas permintaan pemilik, [kon
 | §6.3.B • Akun | Login lokal, pendaftaran dengan provinsi dan nomor WhatsApp opsional, sesi demo terpisah, reset, pembatasan percobaan masuk. | Login Supabase lulus uji dua akun terkonfirmasi. Site URL dan URL login produksi sudah tersimpan di Supabase. Perjalanan tautan dari kotak masuk nyata perlu diuji. Sesi aplikasi memakai cookie HttpOnly sendiri. Penghitung terpusat membatasi percobaan login gagal per alamat jaringan. |
 | §6.2 dan §6.3.C • Panen dan tawaran | 7 komoditas, 1–10 tawaran per panen, hitung bersih, matriks biaya dan susut, penolakan serta pengaktifan kembali. Tawaran ditolak tetap tersimpan dalam batas sepuluh. | Sejumlah status diturunkan dari data tawaran, draf, dan keputusan. Skema enum lengkap pada PRD belum diterapkan. |
 | §6.3.D–E • Pande | Formulir atau pesan, konfirmasi isian yang belum jelas, analisis melalui AI SDK, enam alat, riwayat, simulasi, draf dan jejak proses. Pengiriman serta penguncian hanya dapat dijalankan petani. | Kedua skenario analisis telah lulus dengan Gemini 3.5 Flash-Lite. Uji ekstraksi pesan melalui Gemini secara terpisah. Pembacaan lokal mengenali pola terbatas, jadi angka tetap perlu diperiksa. Progres dikirim server saat pekerjaan berlangsung. Pada koneksi yang menampung respons, beberapa langkah bisa tiba bersamaan. |
-| §6.3.F–G • Persetujuan | Draf tersimpan, persetujuan pengiriman, POST ke penerima uji, draf WhatsApp, dua jenis PDF, penguncian permanen dan pencegahan transaksi ganda. | Webhook eksternal dibatasi ke tujuan HTTPS yang diatur pengelola. Tujuan bebas per akun, validasi DNS terhadap alamat privat dan event opsional `deal.confirmed` belum ada. Bucket privat Supabase berhasil menyimpan kedua PDF dan aplikasi menolak akses silang. |
+| §6.3.F–G • Persetujuan | Draf tersimpan, persetujuan pengiriman, POST ke penerima uji, draf WhatsApp, dua jenis PDF, penguncian permanen dan pencegahan transaksi ganda. | Webhook eksternal dibatasi ke tujuan HTTPS yang diatur pengelola. DNS divalidasi pada tiap upaya. Tujuan bebas per akun dan event opsional `deal.confirmed` belum ada. Bucket privat Supabase berhasil menyimpan kedua PDF dan aplikasi menolak akses silang. |
 | §6.3.H • Riwayat | Sepuluh transaksi per halaman dengan filter komoditas dan hasil negosiasi. Tersedia tautan nota, riwayat aktivitas, dan inspektor pengiriman. | Ringkasan audit dibuka melalui halaman panen. Batas 50 berlaku untuk tanda terima sandbox dan tampilan inspektor. Jurnal panen disimpan terpisah dalam dokumen akun. |
 | §7 • Harga dan validasi | Bobot dua desimal, rupiah bulat, biaya penjualan, target penyama, ambang pasar bersyarat dan pembulatan usulan. | Panel Harga Bapanas memakai cache per provinsi. Selisih terhadap harga awal tampil jika tersedia. Mutu dan biaya per petani tidak tercantum di Panel sehingga data ini tidak menentukan kewajaran harga bersih. |
-| §8–10 • Basis data dan infrastruktur | SQLite lokal dan PostgreSQL, tabel kesepakatan dengan kunci gabungan, pemeriksaan pemilik, revisi atomik, RLS PostgreSQL, metadata dan pemeriksaan layanan. | Penyimpanan profil, tawaran, persetujuan dan jejak agen masih berbasis JSON per akun. Vercel sudah aktif. Belum ada normalisasi penuh Drizzle, kebijakan per tabel berbasis `auth.uid()` atau CSP ketat. Sebagian aksi menggunakan satu rute `/api/panen`. |
+| §8–10 • Basis data dan infrastruktur | SQLite lokal dan PostgreSQL, tabel kesepakatan dengan kunci gabungan, pemeriksaan pemilik, revisi atomik, RLS PostgreSQL, metadata dan pemeriksaan layanan. | Penyimpanan profil, tawaran, persetujuan dan jejak agen masih berbasis JSON per akun. Vercel sudah aktif. Belum ada normalisasi penuh Drizzle, kebijakan per tabel berbasis `auth.uid()` atau kebijakan skrip ketat di beranda statis. Sebagian aksi menggunakan satu rute `/api/panen`. |
 
 ## Cakupan Bapanas dan tindak lanjut
 

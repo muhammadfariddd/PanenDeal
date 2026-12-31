@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// Avoid Zod's runtime code-generation probe before creating browser schemas.
+if (typeof window !== "undefined") z.config({ jitless: true });
+
 export const crops = [
   "Cabai Merah Keriting",
   "Cabai Rawit Merah",
@@ -183,6 +186,7 @@ export type Log = {
     event?: Record<string, unknown>;
     state: "processing" | "failed" | "done";
     attempts: number;
+    blocked?: boolean;
     started: number;
     code?: number;
   };

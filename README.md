@@ -246,6 +246,10 @@ Batas waktu empat detik dan masa simpan enam jam. Untuk penilaian pasar, tanggal
 
 Setelah persetujuan pertama, server menyimpan status pemrosesan sebelum mengirim POST JSON `counter_offer.sent`. Penerima bawaan `/api/webhook-sandbox` memeriksa bukti permintaan dan mempertahankan maksimal 50 tanda terima per akun. Inspektor menampilkan hingga 50 pengiriman terakhir. Perincian aktivitas tetap berada di catatan panen. Tujuan eksternal hanya aktif untuk akun terdaftar yang memilihnya di pengaturan. Gunakan hanya endpoint HTTPS publik yang dikuasai atau dipercaya, dengan pengaturan jaringan keluar yang membatasi akses ke jaringan privat.
 
+Saat mengirim ke tujuan eksternal, [server](src/lib/webhook.ts) memeriksa nama HTTPS, menolak hasil DNS kosong atau campuran dengan alamat terlarang, dan membatasi koneksi ke satu alamat hasil pemeriksaan. Nama domain asli tetap dipakai untuk pemeriksaan sertifikat TLS. Setiap percobaan memiliki batas waktu lima detik termasuk pemeriksaan DNS. Server tidak mengikuti pengalihan. Bila tujuan diblokir, cek konfigurasi DNS bersama pengelola sebelum mencoba kembali. Jangan menempelkan URL berisi kredensial di tangkapan layar atau log.
+
+Daftar alamat khusus mengacu pada registri [IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry/iana-ipv4-special-registry.xhtml) dan [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/iana-ipv6-special-registry.xhtml) IANA. PanenDeal memilih aturan konservatif, termasuk menolak alamat IPv6 di luar rentang unicast global `2000::/3`. [Tes webhook](tests/webhook.test.ts) memakai DNS dan transportasi tiruan.
+
 Penerima memeriksa `X-PanenDeal-Signature` berupa HMAC-SHA256 heksadesimal atas byte JSON mentah. Simpan `Idempotency-Key` untuk menghindari pemrosesan ganda. Waktu tunggu lima detik. Respons non-2xx atau putus koneksi ditandai sebagai belum terkonfirmasi. Cek dahulu di penerima, kemudian gunakan **Kirim ulang webhook** bila perlu. Percobaan ulang menggunakan ID yang sama. HTTP 200 di sistem uji berarti penerimaan internal, tanpa pengiriman WhatsApp.
 
 Setelah persetujuan akhir, petani dapat mengunduh nota dari `/api/nota/[id]`. Parameter `?quote=[id log]` dipakai untuk ringkasan tawar balik. Server memeriksa pemilik setiap kali berkas diminta. Jika Storage privat belum tersedia, PDF dapat dibuat saat diunduh. Arsip yang sebelumnya sudah tersimpan di layanan eksternal memerlukan kebijakan retensi tersendiri.
@@ -257,6 +261,12 @@ Setelah persetujuan akhir, petani dapat mengunduh nota dari `/api/nota/[id]`. Pa
 3. Jalankan server dengan koneksi PostgreSQL 14+ khusus PanenDeal. Pada akses pertama, `src/lib/postgres.ts` menyiapkan tabel `pd_users`, `pd_sessions`, `pd_prices`, `pd_receipts` dan `pd_deals` dalam satu transaksi. Peran server memerlukan hak membuat skema dan kepemilikan tabel. RLS diaktifkan dan akses langsung dari peran API dicabut. Sesi di server menentukan pemilik setiap operasi. Lihat [panduan hak akses Supabase](https://supabase.com/docs/guides/api/securing-your-api).
 4. Akses `/api/health`, lalu jalankan `npm run cloud:check`. Pemeriksaan membaca metadata RLS, hak akses, pemicu PostgreSQL dan konfigurasi bucket tanpa mencetak rahasia. Status LOKAL menyatakan layanan belum dipilih. Pemeriksaan kunci login hanya memeriksa keberadaannya. Buka **Pengaturan**. Daftarkan akun uji, ikuti konfirmasi email jika diaktifkan dan unduh dua jenis PDF. Periksa objek di bucket dan pastikan akun lain tidak dapat mengunduhnya. Status konfigurasi di aplikasi hanya menandakan variabel telah terisi.
 5. Untuk produksi jalankan `npm run build` lalu `npm start`. Pastikan origin webhook dapat dijangkau server dan HTTPS aktif. Siapkan pembatasan permintaan terpusat, pencadangan, hak akses serta retensi sebelum membuka layanan untuk umum.
+
+## Kebijakan skrip dan prioritas
+
+[Daftar prioritas](PRIORITAS-PanenDeal.md) memuat kriteria pengujian sebelum demonstrasi dan pendaftaran publik. [Proxy Next.js](src/proxy.ts) memberi nonce baru pada halaman login, daftar, dasbor, panen, riwayat, dan pengaturan. Kebijakan ini bergantung pada [render dinamis Next.js](https://nextjs.org/docs/app/guides/content-security-policy). Saat menambah halaman interaktif, sertakan rutenya dalam pencocokan proxy dan [uji Chrome](tests/security.spec.ts).
+
+Beranda tetap statis. Kebijakan beranda mengizinkan skrip inline untuk menjalankan Next.js dan membatasi sumber skrip eksternal ke origin aplikasi. Atribut gaya tetap diizinkan untuk komponen gambar. Kamera dan geolokasi dinonaktifkan. Mikrofon dibatasi ke origin aplikasi dan tetap memerlukan izin pengguna.
 
 ## Verifikasi dan batas pengujian
 
