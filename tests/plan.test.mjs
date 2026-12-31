@@ -68,3 +68,33 @@ test("Kesalahan alamat, pasangan kunci, dan referensi proyek dilaporkan tanpa ra
     );
   }
 });
+test("Templat tim berisi konfigurasi pengembangan tanpa kredensial", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { parseEnv } = await import("node:util");
+  const env = parseEnv(
+    await readFile(new URL("../.env.example", import.meta.url), "utf8"),
+  );
+  const expected = [
+    "APP_URL",
+    "GEMINI_MODEL_ID",
+    "GOOGLE_GENERATIVE_AI_API_KEY",
+    "DATABASE_URL",
+    "SUPABASE_URL",
+    "SUPABASE_PUBLISHABLE_KEY",
+    "SUPABASE_SECRET_KEY",
+    "SUPABASE_ATTACHMENT_BUCKET",
+    "PANENDEAL_EDGE_KEY",
+    "BAPANAS_FEED_URL",
+    "BAPANAS_API_KEY",
+    "PANENDEAL_WEBHOOK_URL",
+    "WEBHOOK_SIGNING_SECRET",
+  ];
+  assert.deepEqual(Object.keys(env).sort(), expected.sort());
+  assert.ok(env.APP_URL === "http://127.0.0.1:3140");
+  assert.ok(/^gemini-[a-z0-9.-]+$/.test(env.GEMINI_MODEL_ID));
+  for (const key of expected)
+    if (!["GEMINI_MODEL_ID", "APP_URL"].includes(key))
+      assert.ok(!env[key], key + " harus kosong");
+  const p = plan(env);
+  assert.ok(p.ok && p.lines.every((l) => l.startsWith("[LOKAL]")));
+});
