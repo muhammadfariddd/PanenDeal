@@ -693,3 +693,58 @@ test(
     assert.equal(trace.draft?.price, 29000);
   },
 );
+
+test("Satu balasan model boleh meminta draf lebih awal, server tetap menjalankan seluruh prasyarat satu kali", async () => {
+  const tools = [
+    "create_negotiation_proposal",
+    "simulate_counter",
+    "get_bapanas_producer_price",
+    "compare_offers",
+    "calculate_net_income",
+    "compare_offers",
+  ];
+  const model = new MockLanguageModelV4({
+    doGenerate: async () => ({
+      content: tools.map((toolName, i) => ({
+        type: "tool-call" as const,
+        toolCallId: "plan-" + i,
+        toolName,
+        input: "{}",
+      })),
+      finishReason: { unified: "tool-calls" as const, raw: undefined },
+      warnings: [],
+      usage: {
+        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+        outputTokens: { total: 1, text: 1, reasoning: 0 },
+      },
+    }),
+  });
+  let permits = 0;
+  const trace = await analyze(
+    user,
+    b,
+    o,
+    o.id,
+    32400000,
+    false,
+    model,
+    async () => ++permits === 1,
+    {
+      readPrice: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return archive(b.crop);
+      },
+    },
+  );
+  assert.equal(trace.fallbackReason, undefined);
+  assert.equal(trace.modelCalls, 1);
+  assert.equal(permits, 1);
+  assert.equal(trace.steps.length, 5);
+  assert.deepEqual(
+    trace.steps.slice(-2).map((s) => s.tool),
+    ["simulate_counter", "create_negotiation_proposal"],
+  );
+  assert.equal(trace.draft?.price, 29000);
+  assert.equal(trace.decision?.net, 32610000);
+  assert.equal(b.logs.length, 0);
+});

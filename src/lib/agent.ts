@@ -382,6 +382,27 @@ export async function analyze(
     started.set(name, task);
     return task;
   }
+  // A single model response can request the full plan in any order. Only
+  // dispatch tools actually requested, after their prerequisites have run.
+  const requested = new Set<ToolName>();
+  const inputs: ToolName[] = required.filter(
+    (k) => k !== "simulate_counter" && k !== "create_negotiation_proposal",
+  );
+  const complete = (name: ToolName) => steps.some((step) => step.tool === name);
+  async function schedule(name: ToolName) {
+    if (!required.includes(name)) return "Di luar permintaan petani";
+    requested.add(name);
+    if (inputs.includes(name)) await execute(name);
+    if (inputs.every(complete) && requested.has("simulate_counter")) {
+      await execute("simulate_counter");
+      if (
+        complete("simulate_counter") &&
+        requested.has("create_negotiation_proposal")
+      )
+        await execute("create_negotiation_proposal");
+    }
+    return started.get(name) ?? "Terjadwal setelah alat prasyarat selesai";
+  }
   publish();
   let calls = 0;
   let blocked: FallbackReason | undefined;
@@ -405,7 +426,7 @@ export async function analyze(
         tool({
           description,
           inputSchema: z.object({}),
-          execute: () => execute(name),
+          execute: () => schedule(name),
         });
       const response = await generateText({
         model: model ?? google(modelId),
@@ -413,13 +434,14 @@ export async function analyze(
         // Don't spend another model call on a closing message after the tools finish.
         stopWhen: [
           isStepCount(5),
-          () => required.every((key) => steps.some((s) => s.tool === key)),
+          () => required.every((key) => requested.has(key)),
         ],
         maxRetries: 0,
         system:
-          "Kamu Pande. Panggil alat hitung, pembanding, acuan Bapanas, serta riwayat bila tersedia secara paralel dalam respons pertama. Gunakan setiap alat sekali. Simulasikan harga jika ada target positif. Jika diminta, buat proposal setelah simulasi. Jangan menyatakan pesan terkirim, transaksi disetujui, atau harga historis berlaku hari ini.",
+          "Kamu Pande. Panggil SEMUA alat yang tersedia sekali dalam satu respons dengan panggilan paralel tanpa argumen. Server menjalankan simulasi setelah perhitungan dan hanya menyiapkan draf setelah simulasi. Jangan mengirim atau mengunci transaksi.",
         prompt: JSON.stringify({
           komoditas: b.crop,
+          alat: required,
           tujuan: target ? "Siapkan proposal" : "Bandingkan saja",
           target: goal,
           riwayat: latest.length,
@@ -461,16 +483,8 @@ export async function analyze(
           calls++;
           mode = "gemini";
           publish();
-          const pending = required.filter(
-            (k) => !steps.some((s) => s.tool === k),
-          );
-          if (!pending.length) return { toolChoice: "none" as const };
-          const first = pending.filter(
-            (k) =>
-              k !== "simulate_counter" && k !== "create_negotiation_proposal",
-          );
           return {
-            activeTools: first.length ? first : [pending[0]],
+            activeTools: required.filter((k) => !requested.has(k)),
             toolChoice: "required" as const,
           };
         },

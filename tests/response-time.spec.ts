@@ -3,7 +3,9 @@ import { writeFile } from "node:fs/promises";
 import type { Workspace } from "../src/lib/domain";
 import { readAnalysis } from "../src/lib/progress";
 
-const live = process.env.PD_TIMING_TEST === "vercel-free-confirmed";
+const draftOnly = process.env.PD_TIMING_TEST === "vercel-draft-confirmed";
+const live =
+  draftOnly || process.env.PD_TIMING_TEST === "vercel-free-confirmed";
 const site = live
   ? "https://panen-deal.vercel.app"
   : process.env.TEST_URL || "http://127.0.0.1:3140";
@@ -115,51 +117,71 @@ async function measure(page: Page, action: "analyze" | "sandbox") {
   };
 }
 
-test("Durasi dua analisis dan persetujuan demo ke penerima internal", async ({
-  page,
-}, info) => {
-  test.skip(
-    !local && !live,
-    "Pengujian Vercel memerlukan izin eksplisit untuk dua analisis dan dua pengiriman internal.",
-  );
-  test.setTimeout(125000);
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: "Coba Demo Gratis", exact: true })
-    .first()
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Halo, Slamet!" }),
-  ).toBeVisible();
-  const rows = [];
-  try {
-    const profile = await (await page.request.get(api)).json();
-    expect(profile.data.demo).toBe(true);
-    expect(profile.data.hook).toBeFalsy();
-    expect(profile.webhook).toBeNull();
-    expect(profile.ai).toBe(live);
-    await page.getByText("Cabai Merah Keriting").first().click();
-    await page.getByRole("button", { name: /Pak Hendra.*28.000/ }).click();
-    for (const run of [1, 2]) {
-      for (const action of ["analyze", "sandbox"] as const) {
-        const row = { run, ...(await measure(page, action)) };
+test(
+  draftOnly
+    ? "Durasi satu analisis demo tanpa persetujuan"
+    : "Durasi dua analisis dan persetujuan demo ke penerima internal",
+  async ({ page }, info) => {
+    test.skip(
+      !local && !live,
+      "Pengujian Vercel memerlukan izin eksplisit untuk dua analisis dan dua pengiriman internal.",
+    );
+    test.setTimeout(125000);
+    await page.goto("/");
+    await page
+      .getByRole("button", { name: "Coba Demo Gratis", exact: true })
+      .first()
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Halo, Slamet!" }),
+    ).toBeVisible();
+    const rows = [];
+    try {
+      const profile = await (await page.request.get(api)).json();
+      expect(profile.data.demo).toBe(true);
+      expect(profile.data.hook).toBeFalsy();
+      expect(profile.webhook).toBeNull();
+      expect(profile.ai).toBe(live);
+      await page.getByText("Cabai Merah Keriting").first().click();
+      await page.getByRole("button", { name: /Pak Hendra.*28.000/ }).click();
+      if (draftOnly) {
+        const row = { run: 1, ...(await measure(page, "analyze")) };
         rows.push(row);
         console.log("TIMING", JSON.stringify(row));
+        await expect(
+          page.getByRole("button", {
+            name: "Setujui & kirim uji",
+            exact: true,
+          }),
+        ).toBeVisible();
+        await page
+          .getByRole("dialog")
+          .screenshot({ path: info.outputPath("tinjau.png") });
+        expect(row.withinTarget).toBe(true);
+        expect("engine" in row && row.engine !== "Kalkulator lokal").toBe(true);
+        return;
       }
-      await page
-        .getByRole("button", { name: "Kembali ke panen", exact: true })
-        .click();
+      for (const run of [1, 2]) {
+        for (const action of ["analyze", "sandbox"] as const) {
+          const row = { run, ...(await measure(page, action)) };
+          rows.push(row);
+          console.log("TIMING", JSON.stringify(row));
+        }
+        await page
+          .getByRole("button", { name: "Kembali ke panen", exact: true })
+          .click();
+      }
+    } finally {
+      await page.request.post(api, { data: { action: "logout" } });
+      await writeFile(
+        info.outputPath("timing.json"),
+        JSON.stringify(
+          { site, checkedAt: new Date().toISOString(), rows },
+          null,
+          2,
+        ),
+      );
     }
-  } finally {
-    await page.request.post(api, { data: { action: "logout" } });
-    await writeFile(
-      info.outputPath("timing.json"),
-      JSON.stringify(
-        { site, checkedAt: new Date().toISOString(), rows },
-        null,
-        2,
-      ),
-    );
-  }
-  expect(rows.filter((row) => !row.withinTarget)).toEqual([]);
-});
+    expect(rows.filter((row) => !row.withinTarget)).toEqual([]);
+  },
+);

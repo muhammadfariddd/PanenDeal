@@ -14,7 +14,7 @@
 ### Hasil pengujian lokal pada 31 Desember 2026
 
 - Pemeriksaan TypeScript dan build produksi berhasil. Beranda tetap statis.
-- Sebanyak 69 tes unit dan integrasi lulus. Lima tes khusus pengiriman mencakup persyaratan URL, IP privat dan campuran, koneksi ke alamat terverifikasi, pengalihan, pemeriksaan ulang serta batas waktu DNS.
+- Sebanyak 70 tes unit dan integrasi lulus. Lima tes khusus pengiriman mencakup persyaratan URL, IP privat dan campuran, koneksi ke alamat terverifikasi, pengalihan, pemeriksaan ulang serta batas waktu DNS.
 - Sebanyak 27 skenario Chrome lulus, termasuk [perubahan status harga](tests/price.spec.ts) ketika batas waktu terlewati pada halaman yang tetap terbuka. Delapan pemuatan halaman dinamis menghasilkan delapan nonce berbeda tanpa pelanggaran CSP atau kesalahan JavaScript pada skenario pemeriksaan. Percobaan awal mencatat sembilan peringatan karena Zod memeriksa dukungan pembuatan kode dinamis. Konfigurasi `jitless` di peramban menghilangkan peringatan tanpa menambahkan izin `unsafe-eval` ke produksi.
 - Uji memakai SQLite, sesi demo, penerima internal serta simulasi DNS dan HTTPS. Hasil ini tidak mencakup koneksi ke penerima webhook pihak ketiga, akun produksi atau panggilan Gemini sungguhan.
 
@@ -28,7 +28,7 @@ Lima panggilan `gemini-3.5-flash-lite` dengan masukan fiktif memerlukan 489–4.
 
 | Urutan | Kekurangan dan dampak | Kriteria selesai |
 |---|---|---|
-| 5 | **Waktu respons dan uji lapangan** · §4, §9.2–9.4. Dua putaran lokal memenuhi target. [Pemeriksaan Chrome](tests/accessibility.spec.ts) mencakup navigasi keyboard, fokus dan ukuran kontrol pada 13 tampilan. | Ulangi pengukuran di Vercel, identifikasi apakah Gemini atau kalkulator lokal yang menjawab, lalu periksa pengalaman pada perangkat nyata menggunakan daftar di bawah. |
+| 5 | **Waktu respons dan uji lapangan** · §4, §9.2–9.4. Dua putaran awal di Vercel memenuhi target dengan kalkulator lokal setelah Gemini mencapai batas waktu. [Pemeriksaan Chrome](tests/accessibility.spec.ts) mencakup navigasi keyboard, fokus dan ukuran kontrol pada 13 tampilan. | Pantau durasi serta mode setelah penyesuaian urutan alat. Periksa pengalaman pada perangkat nyata dengan daftar di bawah. |
 | 6 | **Bukti lomba dan rencana cadangan** · §6.3.E–H. Demo bergantung pada jaringan, data contoh dan kuota. | Latih satu alur lengkap dari pesan sampai nota. Perlihatkan jejak alat, persetujuan pertama, tanda terima internal, persetujuan akhir, PDF dan riwayat. Ulangi dengan mode lokal serta arsip, lalu beri label yang jelas pada bukti tiap mode. |
 
 ### Sisa pemeriksaan di ponsel fisik

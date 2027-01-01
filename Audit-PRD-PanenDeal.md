@@ -40,7 +40,7 @@ Enam dari sebelas bagian memiliki alur utama yang tersedia. Lima masih sebagian.
 
 **Perkembangan §9.1.** [Pengiriman eksternal](src/lib/webhook.ts) memeriksa seluruh hasil DNS dan mengikat koneksi HTTPS ke satu alamat yang disetujui. Alamat khusus atau privat menghentikan pengiriman. [Halaman akun dan transaksi](src/proxy.ts) memakai izin skrip per permintaan. [Beranda statis](next.config.ts) mempertahankan skrip inline Next.js dengan pembatasan sumber daya dan penangan kejadian HTML. Verifikasi akses melalui kotak surat nyata dan ukur pertumbuhan jurnal akun sebelum uji lapangan.
 
-**Bukti uji lokal 31 Desember 2026.** Pemeriksaan TypeScript dan build produksi berhasil. Sebanyak 69 tes unit dan integrasi serta 27 skenario Chrome lulus. Uji klarifikasi memakai lebar 360 piksel dan tiga permintaan ekstraksi lokal. Estimasi muncul setelah pengguna memperjelas biaya. Tombol simpan tetap terkunci hingga isian ditinjau. Pada uji harga dari komputer pengembangan, cache panel berisi cabai merah keriting Jawa Timur Rp42.411/kg dan API memberikan acuan nasional Rp60.765/kg untuk panen DKI Jakarta, keduanya bertanggal 31 Desember. Angka ini hanya mencatat hasil uji jaringan saat itu. Arsip bawaan dan cakupan 38 provinsi tetap terpisah.
+**Bukti uji lokal 31 Desember 2026.** Pemeriksaan TypeScript dan build produksi berhasil. Sebanyak 70 tes unit dan integrasi serta 27 skenario Chrome lulus. Uji klarifikasi memakai lebar 360 piksel dan tiga permintaan ekstraksi lokal. Estimasi muncul setelah pengguna memperjelas biaya. Tombol simpan tetap terkunci hingga isian ditinjau. Pada uji harga dari komputer pengembangan, cache panel berisi cabai merah keriting Jawa Timur Rp42.411/kg dan API memberikan acuan nasional Rp60.765/kg untuk panen DKI Jakarta, keduanya bertanggal 31 Desember. Angka ini hanya mencatat hasil uji jaringan saat itu. Arsip bawaan dan cakupan 38 provinsi tetap terpisah.
 
 ### Uji ekstraksi Gemini pada 31 Desember 2026
 
@@ -67,7 +67,9 @@ Tidak ada panggilan model ulang, penyimpanan tawaran, pengiriman atau penguncian
 | Analisis dan draf | 31 ms | 30 ms | 119 ms | 113 ms | < 8.000 ms |
 | Persetujuan dan tanda terima HTTP 200 | 58 ms | 60 ms | 123 ms | 124 ms | < 5.000 ms |
 
-Hasil ini khusus komputer pengembangan. Ukur ulang melalui Vercel dan catat mode eksekusi. Dua putaran tidak mewakili semua kondisi jaringan atau waktu memulai instans baru.
+**Dua putaran awal di Vercel.** Pada versi `d74d6a3`, analisis memerlukan 6.363 dan 6.228 ms hingga respons lengkap. Dialog terlihat setelah 6.419 dan 6.262 ms. Gemini mencapai batas enam detik setelah dua dan tiga panggilan, sehingga kalkulator lokal menyelesaikan kedua draf. Persetujuan internal memerlukan 802 dan 393 ms dengan dua tanda terima HTTP 200. Hasil muncul setelah 847 dan 430 ms. Kedua putaran memenuhi target durasi, tetapi belum menunjukkan penyelesaian analisis oleh Gemini. Tidak ada penguncian atau pengiriman kepada pengepul.
+
+**Perbaikan sesudah pengukuran.** Model dapat meminta alat yang tersedia dalam satu respons. Server menunggu perhitungan, acuan dan riwayat yang diperlukan sebelum simulasi, lalu menyusun draf jika diminta. [Uji urutan alat](tests/integration.test.ts) mengirim permintaan draf lebih dulu dan mengulangi permintaan pembanding. Setiap alat berjalan satu kali. [Uji draf tanpa pengiriman](tests/response-time.spec.ts) memeriksa waktu respons dan memastikan model menyelesaikan analisis. Satu pengamatan tidak mewakili seluruh kondisi jaringan atau waktu memulai instans baru.
 
 [Audit aksesibilitas](tests/accessibility.spec.ts) pada 360 × 800 piksel mencatat 83 dari 184 kemunculan kontrol berukuran kurang dari 44 × 44 piksel sebelum perbaikan. Setelah perbaikan, seluruh 191 kemunculan yang terukur memenuhi batas, termasuk area label yang dapat ditekan untuk kotak centang. Satu kontrol dapat dihitung di lebih dari satu tampilan. Jumlah berubah mengikuti tautan baru dan kontrol yang sudah tampil saat pengambilan sampel.
 
